@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pergamena del giocatore</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f140e">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="stylesheet" href="css/font.css">
+<link rel="stylesheet" href="css/grimorio.css">
+<link rel="stylesheet" href="css/pergamena.css">
+</head>
+<body>
+<header><div class="hbrand"><span class="logo" role="img" aria-label="Pergamena del giocatore"></span><div><h1>Pergamena</h1><div class="sub subrow"><span class="st" id="hpg">La scheda del tuo eroe</span><button class="ver" onclick="checkVersion()" aria-label="Versione dell’app: tocca per controllare gli aggiornamenti"></button></div></div></div><div class="row"><button onclick="setTab('home')" aria-label="Menu principale">🪧</button><button onclick="theme()" aria-label="Cambia tema">◐</button></div></header>
+<main id="main"></main>
+<nav>
+<button data-t="gioco" onclick="setTab('gioco')"><span>⚔</span>Gioco</button>
+<button data-t="pcs" onclick="setTab('pcs')"><span>🛡</span>Scheda</button>
+<button data-t="lib" onclick="setTab('lib')"><span>🔎</span>Ricerca</button>
+<button data-t="notes" onclick="setTab('notes')"><span>📜</span>Appunti</button>
+<button data-t="dice" onclick="setTab('dice')"><span>🎲</span>Dadi</button>
+</nav>
+<script>const PERGAMENA_VERSIONE='0.1.0';</script>
+<script src="js/lib/three.min.js"></script>
+<script src="js/grimorio.js"></script>
+<script src="js/pergamena.js"></script>
+</body>
+</html>

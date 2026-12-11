@@ -1,0 +1,6 @@
+/* Gli stessi caratteri del Grimorio (Almendra e Alegreya Sans), inclusi nell'app per funzionare offline. */
+@font-face{font-family:Almendra;font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/almendra-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Almendra;font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/almendra-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Alegreya Sans';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/alegreya-sans-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Alegreya Sans';font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/alegreya-sans-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Alegreya Sans';font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/alegreya-sans-latin-700-normal.woff2) format('woff2')}

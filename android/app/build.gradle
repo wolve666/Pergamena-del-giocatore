@@ -1,0 +1,65 @@
+plugins {
+    id 'com.android.application'
+}
+
+// La versione dell'app viene da version.json, la stessa che l'app web mostra.
+def versione = new groovy.json.JsonSlurper().parse(rootProject.file('../version.json')).version
+def parti = versione.tokenize('.').collect { it as int }
+
+android {
+    namespace 'it.wolve666.pergamena'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'it.wolve666.pergamena'
+        minSdk 24
+        targetSdk 35
+        versionName versione
+        versionCode parti[0] * 10000 + parti[1] * 100 + parti[2]
+    }
+
+    signingConfigs {
+        // Chiave di prova inclusa nel repository: ogni build è firmata allo stesso modo,
+        // così una nuova versione si installa sopra la precedente senza perdere i dati.
+        // Per la pubblicazione su Play Store va sostituita con una chiave privata (vedi README).
+        prova {
+            storeFile rootProject.file('firma/pergamena-prova.keystore')
+            storeType 'pkcs12'
+            storePassword 'pergamena'
+            keyAlias 'pergamena'
+            keyPassword 'pergamena'
+        }
+    }
+
+    buildTypes {
+        debug { signingConfig signingConfigs.prova }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.prova
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main.assets.srcDirs += layout.buildDirectory.dir('web')
+    }
+}
+
+// Copia l'app web (la stessa di GitHub Pages) dentro l'APK, in assets/www.
+def copiaWeb = tasks.register('copiaWeb', Copy) {
+    from(rootProject.file('..')) {
+        include 'index.html', 'manifest.json', 'version.json'
+        include 'css/**', 'js/**', 'img/**', 'fonts/**'
+    }
+    into layout.buildDirectory.dir('web/www')
+}
+tasks.named('preBuild') { dependsOn copiaWeb }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.activity:activity:1.9.3'
+}

@@ -1,0 +1,31 @@
+/* Pergamena del giocatore: solo ciò che il Grimorio non ha. Colori e caratteri vengono da css/grimorio.css. */
+
+.pghome{overflow-y:auto;justify-content:flex-start;padding:calc(24px + env(safe-area-inset-top,0px)) 0 calc(24px + env(safe-area-inset-bottom,0px))}
+.pghome .post{padding-bottom:16px;margin-top:6px}
+.pghome .hset{position:relative;left:auto;bottom:auto;transform:none;margin-top:4px}
+.pgcur{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;margin:10px 0 14px;padding:8px 18px;min-width:min(86%,320px);border-radius:12px;background:#0007;border:1px solid var(--line);color:var(--ink)}
+.pgcur b{font:700 20px/1.1 Almendra,Georgia,serif;color:#fff4d6}.pgcur small{color:var(--mute);font-size:13px}
+.pglist{display:flex;flex-direction:column;gap:8px;margin:10px 0;max-height:50vh;overflow-y:auto}
+.pgrow{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:10px 12px}
+.pgrow b{font-family:Almendra,Georgia,serif;font-size:18px}.pgrow small{color:var(--mute)}
+.pgrow.on{border:1px solid var(--gold);box-shadow:0 0 12px var(--glow)}
+.pgpf .pfrow{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pfbig{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.pfbig small{width:100%;color:var(--mute);font-size:14px}
+.pfbig b{font:700 56px/1 Almendra,Georgia,serif;color:var(--ink);text-shadow:0 2px 10px #000a}
+.pfbig span{color:var(--mute);font-size:20px}.pfbig i{font-style:normal;color:var(--blue);font-size:16px}
+.pfstat{display:flex;flex-direction:column;align-items:flex-end;gap:2px;color:var(--mute)}.pfstat b{color:var(--ink);font-family:Almendra,Georgia,serif;font-size:19px}
+.pfbar{height:12px;margin:10px 0;border-radius:6px;background:#0008;border:1px solid #1a110a;overflow:hidden}
+.pfbar i{display:block;height:100%;background:linear-gradient(180deg,#c6e48a,var(--green));transition:width .35s}
+.pgpf.ferito .pfbar i{background:linear-gradient(180deg,#ffe29a,var(--gold))}
+.pgpf.grave .pfbar i,.pgpf.ko .pfbar i{background:linear-gradient(180deg,#ffa58e,var(--red))}
+.pgpf.ko .pfbig b{color:var(--red)}
+.pfmod{flex-wrap:nowrap}.pfmod button{flex:1}.pfmod input{width:84px;flex:none;text-align:center;font-size:22px}
+.pfmod2{margin-top:8px;align-items:center}.pfmod2 label:first-child{display:flex;align-items:center;gap:8px;color:var(--mute)}.pfmod2 input[type=number]{width:70px;text-align:center}
+.pfmorte{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.pip.ko{border-color:var(--red);background:var(--red)}.pip.ko.off,.pip.ok.off{background:transparent}
+.pip.ok{border-color:var(--green);background:var(--green)}
+.pgts{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:6px 0}
+.pgts button{padding:6px 4px;font-size:14px}.pgts b{color:var(--gold);margin-left:2px}
+.pgtot{font:700 24px/1 Almendra,Georgia,serif;color:var(--gold)}.pgtot.crit{color:var(--green)}.pgtot.fum{color:var(--red)}
+.abl em{color:var(--gold);font-style:normal;font-weight:700}
