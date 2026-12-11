@@ -12,6 +12,19 @@ equipaggiamento e scheda 5e. Funziona offline e salva le schede sul telefono.
 - **Appunti** e **Dadi** (con i dadi 3D) come nel Grimorio.
 - **Impostazioni**: importa un personaggio o tutto il party da un backup del Grimorio, esporta il personaggio o tutti i dati.
 
+## Passare le schede senza file
+Il pulsante **Invia** (nella Scheda e in "I tuoi personaggi") mette tutta la scheda dentro un link,
+compressa (`…#pg1=<scheda>`), e apre il menu Condividi: WhatsApp, Telegram, Quick Share, email.
+- **Al master**: il link apre il Grimorio, che aggiunge o aggiorna il personaggio nel party.
+  Il Grimorio deve avere il codice di `strumenti/per-il-grimorio.js`.
+- **A un altro telefono**: il link apre la Pergamena web e importa la scheda. Su Android, se è installato
+  l'APK, la pagina offre "Importala nell'app".
+- Nell'APK si può anche tenere premuto il messaggio in WhatsApp → Condividi → **Pergamena**, oppure aprire
+  con la Pergamena un file di scheda ricevuto come allegato.
+- **Incolla**: per un link copiato da qualunque parte.
+
+Il link alla Pergamena funziona quando GitHub Pages è attivo (vedi in fondo).
+
 ## Come è fatta
 - `index.html`, `css/pergamena.css`, `js/pergamena.js`: le parti solo del giocatore.
 - `css/grimorio.css`, `js/grimorio.js`: grafica e codice del Grimorio, copiati con

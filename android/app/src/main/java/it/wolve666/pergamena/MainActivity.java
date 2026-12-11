@@ -1,7 +1,10 @@
 package it.wolve666.pergamena;
 
 import android.annotation.SuppressLint;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentValues;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -22,8 +25,12 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.webkit.WebViewAssetLoader;
 
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -39,6 +46,9 @@ public class MainActivity extends ComponentActivity {
     private WebView web;
     private ValueCallback<Uri[]> sceltaFile;
     private ActivityResultLauncher<String[]> apriFile;
+    /** Scheda arrivata da un link o da "Condividi", in attesa che la pagina sia pronta. */
+    private String inArrivo;
+    private boolean paginaPronta;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -73,6 +83,12 @@ public class MainActivity extends ComponentActivity {
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 return caricatore.shouldInterceptRequest(r.getUrl());
             }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                paginaPronta = true;
+                consegna();
+            }
         });
 
         web.setWebChromeClient(new WebChromeClient() {
@@ -105,6 +121,56 @@ public class MainActivity extends ComponentActivity {
 
         if (stato != null) web.restoreState(stato);
         else web.loadUrl(INDIRIZZO);
+        leggi(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        leggi(intent);
+    }
+
+    /** Prende la scheda da un link pergamena://, da un testo condiviso o da un file aperto con l'app. */
+    private void leggi(Intent i) {
+        if (i == null) return;
+        String testo = null;
+        try {
+            Uri dati = i.getData();
+            if (Intent.ACTION_VIEW.equals(i.getAction()) && dati != null) {
+                if ("pergamena".equals(dati.getScheme())) testo = "pg1=" + dati.getLastPathSegment();
+                else testo = leggiFile(dati);
+            } else if (Intent.ACTION_SEND.equals(i.getAction())) {
+                CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
+                if (t != null) testo = t.toString();
+                Uri allegato = i.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (testo == null && allegato != null) testo = leggiFile(allegato);
+            }
+        } catch (Exception ignorata) {
+        }
+        if (testo != null && !testo.isEmpty()) {
+            inArrivo = testo;
+            consegna();
+        }
+        i.setAction(null);
+    }
+
+    private String leggiFile(Uri uri) throws Exception {
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) return null;
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0 && b.size() < 4_000_000) b.write(buf, 0, n);
+            return b.toString("UTF-8");
+        }
+    }
+
+    private void consegna() {
+        if (!paginaPronta || inArrivo == null) return;
+        String t = inArrivo;
+        inArrivo = null;
+        web.evaluateJavascript("window.riceviDaAndroid && riceviDaAndroid(" + JSONObject.quote(t) + ")", null);
     }
 
     @Override
@@ -143,6 +209,30 @@ public class MainActivity extends ComponentActivity {
                     o.write(dati);
                 }
                 return f.getAbsolutePath();
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        /** Apre il menu "Condividi" di Android con il testo (il link della scheda). */
+        @JavascriptInterface
+        public void condividi(String titolo, String testo) {
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_SUBJECT, titolo);
+            i.putExtra(Intent.EXTRA_TEXT, testo);
+            runOnUiThread(() -> startActivity(Intent.createChooser(i, titolo)));
+        }
+
+        /** Il testo copiato negli appunti, per incollare una scheda con un tocco. */
+        @JavascriptInterface
+        public String appunti() {
+            try {
+                ClipboardManager c = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                ClipData d = c == null ? null : c.getPrimaryClip();
+                if (d == null || d.getItemCount() == 0) return "";
+                CharSequence t = d.getItemAt(0).coerceToText(MainActivity.this);
+                return t == null ? "" : t.toString();
             } catch (Exception e) {
                 return "";
             }

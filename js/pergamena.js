@@ -30,7 +30,7 @@ function nuovoPg() {
 function delPc(id) {
   const p = P_(id);
   openDlg('Eliminare il personaggio?', `<p>La scheda di <b>${esc(p ? p.n : '')}</b> verrà cancellata da questo telefono. Se vuoi tenerla, esportala prima in un file.</p>
-  <div class="row"><button class="dmg" onclick="confermaElimina('${id}')">Elimina</button><button onclick="esportaPg('${id}')">Esporta prima</button><button class="pri" onclick="closeDlg()">Annulla</button></div><div id="dmsg"></div>`);
+  <div class="row"><button class="dmg" onclick="confermaElimina('${id}')">Elimina</button><button onclick="invia('${id}')">Invia prima</button><button class="pri" onclick="closeDlg()">Annulla</button></div><div id="dmsg"></div>`);
 }
 function confermaElimina(id) {
   S.pcs = S.pcs.filter(x => x.id !== id);
@@ -57,7 +57,7 @@ function vHome() {
   <div class="hlogo" role="img" aria-label="Pergamena del giocatore"></div>
   <h1 class="ht">Pergamena del giocatore</h1>
   <button class="ver verh" onclick="checkVersion()" aria-label="Versione dell’app: tocca per controllare gli aggiornamenti">v${APP_VERSION}</button>
-  <button class="pgcur" onclick="scaffale()">${p ? `<b>${esc(p.n)}</b><small>${esc(p.cl || 'Senza classe')} · livello ${p.lv} · cambia personaggio</small>` : '<b>Crea il tuo personaggio</b><small>oppure importalo da un file</small>'}</button>
+  <button class="pgcur" onclick="scaffale()">${p ? `<b>${esc(p.n)}</b><small>${esc(p.cl || 'Senza classe')} · livello ${p.lv} · cambia personaggio</small>` : '<b>Crea il tuo personaggio</b><small>o importa la scheda che ti hanno mandato</small>'}</button>
   <div class="post">
   ${sg('gioco', '⚔', 'Gioco', 'Punti ferita, attacchi, incantesimi', 'r')}
   ${sg('pcs', '🛡', 'Scheda', 'Il personaggio completo', 'l')}
@@ -72,11 +72,12 @@ function vHome() {
 function scaffale() {
   const L = S.pcs.map(p => `<button class="pgrow ${p.id === S.cur ? 'on' : ''}" onclick="scegliPg('${p.id}')"><b>${esc(p.n)}</b><small>${esc(p.cl || 'Senza classe')} · lv ${p.lv} · PF ${p.hp} · CA ${p.ac}</small></button>`).join('');
   openDlg('I tuoi personaggi', `${L ? `<div class="pglist">${L}</div>` : '<p class="sub">Nessun personaggio su questo telefono.</p>'}
-  <div class="row"><button class="pri" onclick="nuovoPg()">Nuovo personaggio</button><button onclick="$('impf').click()">Importa da file</button>${S.cur ? `<button onclick="esportaPg(S.cur)">Esporta</button>` : ''}</div>
+  <div class="row"><button class="pri" onclick="nuovoPg()">Nuovo personaggio</button><button onclick="incolla()">Incolla</button><button onclick="$('impf').click()">Da file</button></div>
+  ${S.cur ? `<div class="row"><button onclick="invia(S.cur)">Invia</button><button onclick="esportaPg(S.cur)">Esporta in file</button></div>` : ''}
   <input id="impf" type="file" accept=".json,application/json" hidden onchange="importData(this)">
   <div id="dmsg"></div><div class="row"><button onclick="closeDlg()">Chiudi</button></div>`);
 }
-const nessunPg = () => `<div class="empty">Non hai ancora un personaggio.<div class="row" style="justify-content:center;margin-top:12px"><button class="pri" onclick="nuovoPg()">Crea il personaggio</button><button onclick="scaffale()">Importa</button></div></div>`;
+const nessunPg = () => `<div class="empty">Non hai ancora un personaggio.<div class="row" style="justify-content:center;margin-top:12px"><button class="pri" onclick="nuovoPg()">Crea il personaggio</button><button onclick="incolla()">Incolla una scheda</button></div></div>`;
 
 /* Scheda: la scheda del Grimorio, per il solo personaggio corrente */
 function vScheda() {
@@ -87,7 +88,7 @@ function vScheda() {
   let h;
   try { S.pcs = [p]; h = vPcs(); } finally { S.pcs = tutti; }
   h = h.replace(/^<div class="bar2">[\s\S]*?<\/div>\n?/, '');
-  return `<div class="bar2"><h2 style="margin:0;margin-right:auto">Scheda</h2><button onclick="scaffale()">Personaggi</button><button onclick="esportaPg('${p.id}')">Esporta</button></div>${h}`;
+  return `<div class="bar2"><h2 style="margin:0;margin-right:auto">Scheda</h2><button onclick="scaffale()">Personaggi</button><button onclick="invia('${p.id}')">Invia</button></div>${h}`;
 }
 
 /* Ricerca: incantesimi e oggetti (mostri ed eventi restano al master) */
@@ -248,7 +249,7 @@ function openSettings() {
   const inst = !appInstallata() && !IN_APP;
   openDlg('Impostazioni', `<div class="sub">Versione v${esc(APP_VERSION)} · grafica e regole del Grimorio v${esc(GRIMORIO_VERSIONE)}</div>
   <h3 class="dh">Personaggi</h3><p class="sub">Importa la scheda di un personaggio, o tutti i personaggi da un backup del Grimorio o della Pergamena.</p>
-  <div class="row"><button onclick="$('impf').click()">Importa da file</button>${S.cur ? '<button onclick="esportaPg(S.cur)">Esporta il personaggio</button>' : ''}</div>
+  <div class="row"><button onclick="incolla()">Incolla</button><button onclick="$('impf').click()">Importa da file</button>${S.cur ? '<button onclick="esportaPg(S.cur)">Esporta il personaggio</button>' : ''}</div>
   <h3 class="dh">Dati</h3><p class="sub">Salva una copia di personaggi e appunti in un file.</p>
   <div class="row"><button onclick="exportData()">Esporta tutto</button></div>
   <input id="impf" type="file" accept=".json,application/json" hidden onchange="importData(this)">
@@ -262,18 +263,26 @@ function importData(inp) {
   fr.onerror = () => dmsgSet('Non riesco a leggere il file.', 'v');
   fr.onload = () => {
     let o; try { o = JSON.parse(fr.result); } catch (e) { dmsgSet('Il file non è un JSON valido.', 'v'); return; }
-    let L = [];
-    if (o && o.formato === 'personaggio') L = [o];
-    else if (o && Array.isArray(o.pcs)) L = o.pcs;
-    else if (o && o.st && o.n) L = [o];
-    L = L.filter(p => p && typeof p === 'object' && p.n && p.st);
-    if (!L.length) { dmsgSet('Nel file non ci sono personaggi: serve una scheda della Pergamena o un backup del Grimorio.', 'v'); return; }
-    PENDING = L;
-    openDlg('Importare i personaggi?', `<p>Dal file «${esc(f.name)}»:</p><div class="pglist">${L.map((p, i) => `<label class="chk"><input type="checkbox" checked data-i="${i}">${esc(p.n)} <small class="sub">${esc(p.cl || '')} lv ${+p.lv || 1}</small></label>`).join('')}</div>
-    <p class="sub">Se un personaggio c’è già sul telefono, la sua scheda viene sostituita da quella del file.</p>
-    <div class="row"><button class="pri" onclick="confirmImport()">Importa</button><button onclick="PENDING=null;closeDlg()">Annulla</button></div>`);
+    proponiImport(o, '«' + f.name + '»');
   };
   fr.readAsText(f);
+}
+// Accetta una scheda della Pergamena, una voce di S.pcs o un backup intero del Grimorio.
+function personaggiDa(o) {
+  let L = [];
+  if (o && o.formato === 'personaggio') L = [o];
+  else if (o && Array.isArray(o.pcs)) L = o.pcs;
+  else if (o && o.st && o.n) L = [o];
+  return L.filter(p => p && typeof p === 'object' && p.n && p.st);
+}
+function proponiImport(o, origine) {
+  const L = personaggiDa(o);
+  if (!L.length) { if ($('dmsg')) dmsgSet('Qui non ci sono personaggi: serve una scheda della Pergamena o un backup del Grimorio.', 'v'); else openDlg('Nessun personaggio', '<p>Quello che hai aperto non contiene una scheda.</p><div class="row"><button class="pri" onclick="closeDlg()">Chiudi</button></div>'); return; }
+  PENDING = L;
+  const c = p => S.pcs.some(x => x.id === p.id);
+  openDlg(L.length > 1 ? 'Importare i personaggi?' : 'Importare il personaggio?', `<p>Da ${esc(origine)}:</p><div class="pglist">${L.map((p, i) => `<label class="chk"><input type="checkbox" checked data-i="${i}">${esc(p.n)} <small class="sub">${esc(p.cl || '')} lv ${+p.lv || 1}${c(p) ? ' · aggiorna quella che hai' : ''}</small></label>`).join('')}</div>
+  ${L.some(c) ? '<p class="sub">Se un personaggio c’è già sul telefono, la sua scheda viene sostituita da questa.</p>' : ''}
+  <div class="row"><button class="pri" onclick="confirmImport()">Importa</button><button onclick="PENDING=null;closeDlg()">Annulla</button></div>`);
 }
 function confirmImport() {
   if (!Array.isArray(PENDING)) return;
@@ -289,6 +298,79 @@ function confirmImport() {
   PENDING = null;
   if (ult) S.cur = ult;
   save(); closeDlg(); r();
+}
+
+/* Invio senza file: la scheda viaggia dentro un link (#pg1=…), compressa.
+   Il link si manda con WhatsApp, Telegram, Quick Share, email… e chi lo apre importa la scheda.
+   - link alla Pergamena: per un altro telefono o un compagno;
+   - link al Grimorio: per il master (il Grimorio deve saperlo leggere, vedi strumenti/per-il-grimorio.js). */
+const PAGINA_GRIMORIO = 'https://palomitaghghgh.github.io/Grimorio-del-master/';
+const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const deb64u = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function comprimi(testo) {
+  const flusso = new Blob([testo]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return b64u(new Uint8Array(await new Response(flusso).arrayBuffer()));
+}
+async function decomprimi(codice) {
+  const flusso = new Blob([deb64u(codice)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return await new Response(flusso).text();
+}
+async function codicePg(p) {
+  const c = JSON.parse(JSON.stringify(p)); delete c.demo;
+  return comprimi(JSON.stringify(Object.assign({ formato: 'personaggio', versione: 1, aggiornato: new Date().toISOString() }, c)));
+}
+// Trova una scheda in un testo qualsiasi: link con #pg1=, codice nudo, oppure JSON.
+async function leggiTesto(t) {
+  t = String(t || '').trim();
+  const m = t.match(/pg1[=/]([A-Za-z0-9_-]{20,})/) || (/^[A-Za-z0-9_-]{40,}$/.test(t) ? [0, t] : null);
+  if (m) return JSON.parse(await decomprimi(m[1]));
+  const j = t.indexOf('{'); if (j >= 0) return JSON.parse(t.slice(j));
+  throw new Error('vuoto');
+}
+async function riceviTesto(t, origine) {
+  try { proponiImport(await leggiTesto(t), origine); }
+  catch (e) { openDlg('Scheda non riconosciuta', '<p>Il testo non contiene una scheda della Pergamena o del Grimorio. Controlla di aver copiato tutto il link.</p><div class="row"><button class="pri" onclick="closeDlg()">Chiudi</button></div>'); }
+}
+window.riceviDaAndroid = t => riceviTesto(t, 'un messaggio condiviso');
+
+function invia(id) {
+  const p = P_(id); if (!p) return;
+  openDlg('Invia ' + p.n, `<p>La scheda parte dentro un link: mandalo con WhatsApp, Telegram, Quick Share o email. Chi lo tocca la importa, senza file.</p>
+  <div class="pglist"><button class="pgrow" onclick="inviaA('${id}','g')"><b>Al master</b><small>Si apre nel Grimorio del Master</small></button>
+  <button class="pgrow" onclick="inviaA('${id}','p')"><b>A un altro telefono</b><small>Si apre nella Pergamena: un compagno, o il tuo nuovo telefono</small></button></div>
+  <div id="dmsg"></div><div class="row"><button onclick="closeDlg()">Chiudi</button></div>`);
+}
+async function inviaA(id, dove) {
+  const p = P_(id), link = (dove === 'g' ? PAGINA_GRIMORIO : PAGINA_WEB) + '#pg1=' + await codicePg(p);
+  const testo = `${p.n}${p.cl ? ', ' + p.cl : ''} livello ${p.lv}: ${dove === 'g' ? 'la scheda per il Grimorio' : 'la scheda per la Pergamena'}. Tocca il link per importarla.\n${link}`;
+  if (IN_APP && window.PergamenaAndroid.condividi) { window.PergamenaAndroid.condividi('Scheda di ' + p.n, testo); return; }
+  if (navigator.share) { try { await navigator.share({ title: 'Scheda di ' + p.n, text: testo }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  copia(link, 'Link copiato: incollalo in un messaggio.');
+}
+async function copia(t, msg) {
+  try { await navigator.clipboard.writeText(t); dmsgSet(msg); }
+  catch (e) { dmsgSet('Non riesco a copiare da qui: tieni premuto il testo qui sotto e copialo.', 'v'); const d = $('dmsg'); if (d) d.insertAdjacentHTML('beforeend', `<textarea readonly style="width:100%;min-height:90px">${esc(t)}</textarea>`); }
+}
+function incolla() {
+  openDlg('Incolla una scheda', `<p>Hai ricevuto il link di una scheda? Copialo e incollalo qui.</p>
+  <textarea id="pasta" placeholder="Incolla qui il link o il codice" style="width:100%;min-height:110px"></textarea>
+  <div class="row"><button class="pri" onclick="riceviTesto($('pasta').value,'il testo incollato')">Importa</button><button onclick="closeDlg()">Annulla</button></div>`);
+  const a = IN_APP && window.PergamenaAndroid.appunti ? window.PergamenaAndroid.appunti() : '';
+  if (a && /pg1[=/]|"formato"/.test(a)) $('pasta').value = a;
+}
+// Aperta da un link con la scheda: la importa (nell'APK il link arriva da riceviDaAndroid).
+async function daIndirizzo() {
+  const h = location.hash; if (!/pg1=/.test(h)) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const o = await leggiTesto(h);
+    proponiImport(o, 'un link condiviso');
+    // Sul telefono Android con l'app installata: si può aprire direttamente nell'app.
+    if (/Android/i.test(navigator.userAgent) && !IN_APP) {
+      const b = $('dlg') && $('dlg').querySelector('.row');
+      if (b) b.insertAdjacentHTML('afterend', `<p class="sub" style="margin-top:10px">Usi l’app Pergamena? <a href="intent://importa/${h.match(/pg1=([A-Za-z0-9_-]+)/)[1]}#Intent;scheme=pergamena;package=it.wolve666.pergamena;end" style="color:var(--gold)">Importala nell’app</a></p>`);
+    }
+  } catch (e) { riceviTesto('', 'un link'); }
 }
 
 /* Aggiornamenti dell'APK: confronta con la versione pubblicata su GitHub Pages */
@@ -310,4 +392,4 @@ function appInstallata() { return matchMedia('(display-mode: standalone)').match
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !IN_APP) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
 setVerLabels();
-applyTheme(); r();
+applyTheme(); r(); daIndirizzo();
