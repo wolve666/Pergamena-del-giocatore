@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "it.wolve666.pergamena",
+    "sha256_cert_fingerprints": ["15:10:01:68:F4:B6:AB:FB:41:53:22:9C:8A:11:57:E7:EB:18:9E:61:27:7C:47:42:F2:B8:DB:D4:11:14:95:0A"]
+  }
+}]

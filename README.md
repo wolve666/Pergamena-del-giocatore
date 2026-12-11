@@ -17,8 +17,10 @@ Il pulsante **Invia** (nella Scheda e in "I tuoi personaggi") mette tutta la sch
 compressa (`…#pg1=<scheda>`), e apre il menu Condividi: WhatsApp, Telegram, Quick Share, email.
 - **Al master**: il link apre il Grimorio, che aggiunge o aggiorna il personaggio nel party.
   Il Grimorio deve avere il codice di `strumenti/per-il-grimorio.js`.
-- **A un altro telefono**: il link apre la Pergamena web e importa la scheda. Su Android, se è installato
-  l'APK, la pagina offre "Importala nell'app".
+- **A un altro telefono**: chi ha l'APK tocca il link e la scheda entra direttamente nell'app; senza APK
+  si apre la Pergamena web. Perché Android apra l'app senza passare dal browser serve il file
+  `strumenti/assetlinks.json` pubblicato come `https://wolve666.github.io/.well-known/assetlinks.json`
+  (repository pubblico `wolve666.github.io` con GitHub Pages attivo).
 - Nell'APK si può anche tenere premuto il messaggio in WhatsApp → Condividi → **Pergamena**, oppure aprire
   con la Pergamena un file di scheda ricevuto come allegato.
 - **Incolla**: per un link copiato da qualunque parte.

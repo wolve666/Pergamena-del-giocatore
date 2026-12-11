@@ -22,6 +22,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- I link delle schede (https://wolve666.github.io/Pergamena-del-giocatore/#pg1=…) si aprono
+                 direttamente nell'app. Serve il file .well-known/assetlinks.json sul sito wolve666.github.io
+                 (vedi strumenti/assetlinks.json). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="wolve666.github.io" android:pathPrefix="/Pergamena-del-giocatore" />
+            </intent-filter>
             <!-- Link pergamena://importa/<scheda> (dal pulsante "Importala nell'app" della pagina web). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

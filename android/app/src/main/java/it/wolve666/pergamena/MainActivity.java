@@ -139,6 +139,7 @@ public class MainActivity extends ComponentActivity {
             Uri dati = i.getData();
             if (Intent.ACTION_VIEW.equals(i.getAction()) && dati != null) {
                 if ("pergamena".equals(dati.getScheme())) testo = "pg1=" + dati.getLastPathSegment();
+                else if ("https".equals(dati.getScheme())) { if (dati.toString().contains("pg1=")) testo = dati.toString(); }
                 else testo = leggiFile(dati);
             } else if (Intent.ACTION_SEND.equals(i.getAction())) {
                 CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
