@@ -1,7 +1,7 @@
 // Service worker: rende la Pergamena installabile e usabile offline (come quello del Grimorio).
 // Pagina, codice e version.json: prima la rete, così gli aggiornamenti arrivano subito; poi la cache.
 // Immagini, caratteri e librerie: prima la cache.
-const CACHE = 'pergamena-cache-v1';
+const CACHE = 'pergamena-cache-v2';
 const FILE = ['./', 'index.html', 'manifest.json', 'css/font.css', 'css/grimorio.css', 'css/pergamena.css',
   'js/lib/three.min.js', 'js/grimorio.js', 'js/pergamena.js',
   'img/sfondo.jpg', 'img/logo.webp', 'img/logo-piccolo.webp', 'img/icon-192.png', 'img/icon-512.png',
