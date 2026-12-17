@@ -18,7 +18,39 @@ function resetTavolo() { TAV = JSON.parse(JSON.stringify(TAVOLO_DEMO)); TSEL = n
 
 // La pedina del giocatore: quella con il nome del personaggio corrente.
 const normN = s => String(s || '').toLowerCase().trim();
-function miaPedina() { const p = curPg(); return p ? TAV.pedine.find(d => d.tipo === 'giocatore' && normN(d.nome) === normN(p.n)) : null; }
+function miaPedina() {
+  if (TAV.tua) { const d = TAV.pedine.find(x => x.id === TAV.tua); if (d) return d; }
+  const p = curPg(); return p ? TAV.pedine.find(d => d.tipo === 'giocatore' && normN(d.nome) === normN(p.n)) : null;
+}
+
+// ---------- Stanza di gioco (js/stanza.js): il tavolo vero arriva dall'Atelier del master ----------
+const CHIAVE_STANZA = 'pergamena.stanza';
+let STANZA = null;
+const STATI_ST = { collegamento: 'Collegamento…', dentro: 'Collegato', rete: 'Linea persa: riprovo…', assente: 'Il master non ha aperto questa stanza: riprovo…', fuori: 'Fuori dalla stanza' };
+function idTelefono() { let i = localStorage.getItem('pergamena.idTelefono'); if (!i) { i = Math.random().toString(36).slice(2, 10); localStorage.setItem('pergamena.idTelefono', i); } return i; }
+function entraStanza(codice) {
+  codice = Stanza.pulisci(codice);
+  if (codice.length !== 4) { TINFO = 'Il codice della stanza ha 4 lettere: lo vedi sullo schermo del master.'; r(); return; }
+  if (STANZA) STANZA.esci();
+  localStorage.setItem(CHIAVE_STANZA, codice);
+  STANZA = Stanza.entra(codice, () => { const p = curPg(); return { id: idTelefono(), nome: p ? p.n : 'Giocatore', pg: p ? p.n : '' }; }, {
+    stato: s => { const e = $('stst'); if (e) e.textContent = STATI_ST[s] || s; if (s === 'dentro') { const p = curPg(); if (p) STANZA.invia('scheda', p); } },
+    messaggio: m => {
+      if (m.tipo === 'tavolo' && m.dati && m.dati.formato === 'tavolo') {
+        TAV = m.dati; if (TSEL) TSEL = TAV.pedine.find(d => d.id === TSEL.id) || null; salvaTavolo();
+        if (tab === 'tavolo') disegnaTav();
+      }
+    },
+  });
+  TINFO = ''; r();
+}
+function esciStanza() { if (STANZA) STANZA.esci(); STANZA = null; localStorage.removeItem(CHIAVE_STANZA); TAV = JSON.parse(JSON.stringify(TAVOLO_DEMO)); salvaTavolo(); TINFO = 'Sei uscito dalla stanza: torna il tavolo di prova.'; r(); }
+function boxStanza() {
+  if (STANZA) return `<div class="stbox on"><span>Stanza <b>${esc(STANZA.codice)}</b> · <i id="stst">${esc(STATI_ST[STANZA.stato] || '')}</i></span><button onclick="esciStanza()">Esci</button></div>`;
+  return `<div class="stbox"><label>Codice della stanza<input id="stcod" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="LUPO" value="${esc(localStorage.getItem(CHIAVE_STANZA) || '')}"></label><button class="pri" onclick="entraStanza($('stcod').value)">Entra</button></div>`;
+}
+// Rientro automatico all'apertura dell'app, se si era in una stanza.
+addEventListener('load', () => { const c = localStorage.getItem(CHIAVE_STANZA); if (c && window.Stanza && window.Peer) entraStanza(c); });
 
 function vTavolo() {
   caricaTavolo();
@@ -26,7 +58,8 @@ function vTavolo() {
   const aiuto = mia ? 'Tocca la tua pedina, poi la casella dove vuoi andare. Tocca il resto per sapere cos’è.'
     : p ? `Sul tavolo non c’è una pedina di ${esc(p.n)}: scegli uno dei personaggi di prova per muoverti.` : 'Scegli un personaggio per muoverti sul tavolo.';
   return `<div class="bar2"><h2 style="margin:0;margin-right:auto">Tavolo</h2><button onclick="zoomTav(1/1.25)" aria-label="Allontana">−</button><button onclick="zoomTav(1.25)" aria-label="Avvicina">+</button></div>
-  <div class="tavinfo">${TAV.demo ? '<b>Tavolo di prova</b> · ' : ''}${esc(TAV.nome)} · fuori combattimento: movimento libero</div>
+  ${boxStanza()}
+  <div class="tavinfo">${TAV.demo ? '<b>Tavolo di prova</b> · ' : '<b>Partita</b> · '}${esc(TAV.nome)} · fuori combattimento: movimento libero</div>
   <div class="tavscroll" id="tavscroll"><canvas id="tavola"></canvas></div>
   <div class="dmsg i" id="tavmsg">${esc(TINFO || aiuto)}</div>
   <div class="tavleg"><span><i class="lg pg"></i>Eroi</span><span><i class="lg mo"></i>Creature</span><span><i class="lg po"></i>Porta chiusa</span><span><i class="lg pa"></i>Porta aperta</span><span><i class="lg ac"></i>Acqua</span><span><i class="lg ro"></i>Ostacolo</span></div>
@@ -49,7 +82,7 @@ function disegnaTav() {
   // caselle
   const COL = ['#efe3c2', '#9cc3d8', '#e3d6a6', '#8d8478', '#e2d1ad'];
   for (let y = 0; y < T.h; y++) for (let x = 0; x < T.w; x++) {
-    const k = +T.caselle[y * T.w + x] || 0; g.fillStyle = COL[k]; g.fillRect(x * C, y * C, C, C);
+    const k = +T.caselle[y * T.w + x] || 0; g.fillStyle = k === 9 ? '#3a332c' : COL[k]; g.fillRect(x * C, y * C, C, C); // 9 = non ancora esplorato
     if (k === 2) { g.strokeStyle = '#b9a874'; g.lineWidth = 1; g.beginPath(); for (let q = -1; q < 2; q++) { g.moveTo(x * C + q * C / 2, y * C + C); g.lineTo(x * C + q * C / 2 + C, y * C); } g.stroke(); }
   }
   // griglia
@@ -99,10 +132,12 @@ function toccaTav(e, tela) {
   if (TSEL) {
     const k = +T.caselle[cy * T.w + cx] || 0;
     if (cx < 0 || cy < 0 || cx >= T.w || cy >= T.h) return;
+    if (k === 9) { msg('Lì non siete ancora stati: chiedi al master.'); return; }
     if (k === 3) { msg('Lì c’è la roccia: non ci puoi andare.'); return; }
     const pr = { x: TSEL.x, y: TSEL.y }; TSEL.x = cx; TSEL.y = cy;
     const passi = Math.max(Math.abs(cx - pr.x), Math.abs(cy - pr.y));
     msg(`Ti sei spostato di ${passi} ${passi === 1 ? 'casella' : 'caselle'} (${(passi * T.metri).toLocaleString('it-IT')} m).`);
+    if (STANZA && !STANZA.invia('muovi', { id: TSEL.id, x: cx, y: cy })) { TSEL.x = pr.x; TSEL.y = pr.y; msg('Non sei collegato al master: aspetta che torni la linea.'); TSEL = null; disegnaTav(); return; }
     TSEL = null; salvaTavolo(); disegnaTav(); return;
   }
   // porta, ostacolo o casella
@@ -112,5 +147,6 @@ function toccaTav(e, tela) {
       if (Math.hypot(px - x, py - y) < Math.max(.6, ap.larghezza / 2)) { msg(ap.tipo === 'finestra' ? 'Una finestra.' : ap.tipo === 'arco' ? 'Un passaggio ad arco.' : ap.aperta ? 'Una porta aperta.' : 'Una porta chiusa: per aprirla chiedi al master.'); return; }
     }
   const o = T.ostacoli.find(o => Math.hypot(px - o.x, py - o.y) < Math.max(.4, o.r)); if (o) { msg(o.nome + '.'); return; }
+  if (T.caselle[cy * T.w + cx] === '9') { msg('Qui non siete ancora stati.'); return; }
   msg(['Terreno libero.', 'Acqua: terreno difficile.', 'Terreno difficile.', 'Roccia: non si passa.', 'Pavimento.'][+T.caselle[cy * T.w + cx] || 0]);
 }
