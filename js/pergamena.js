@@ -38,6 +38,19 @@ function confermaElimina(id) {
   save(); closeDlg(); r();
 }
 
+/* Personaggi di prova: gli stessi quattro eroi della demo del Grimorio (DEMO in js/grimorio.js),
+   con le pedine già sul tavolo di prova. Servono per provare scheda, tavolo e (poi) la stanza di gioco. */
+function caricaDemo() {
+  DEMO.forEach((d, i) => {
+    const id = 'demo-' + i; if (S.pcs.some(p => p.id === id)) return;
+    const p = Object.assign(JSON.parse(JSON.stringify(d)), { id, demo: 1 }); p.ab = p.ab.map(a => Object.assign({ id: uid() }, a));
+    S.pcs.push(p); fixPg(p);
+  });
+  if (!S.pcs.some(p => p.id === S.cur && !p.demo)) S.cur = 'demo-0';
+  save(); closeDlg(); scaffale();
+}
+function togliDemo() { S.pcs = S.pcs.filter(p => !p.demo); if (!S.pcs.some(p => p.id === S.cur)) S.cur = S.pcs[0] ? S.pcs[0].id : null; save(); closeDlg(); r(); }
+
 /* Navigazione: le schermate del giocatore al posto di quelle del master */
 function setTab(t) { tab = t; GMSG = ''; r(); scrollTo(0, 0); }
 function r() {
@@ -45,8 +58,9 @@ function r() {
   document.body.classList.toggle('home-on', tab === 'home');
   const p = curPg(), h = $('hpg');
   if (h) h.textContent = p ? `${p.n}${p.cl ? ', ' + p.cl : ''} lv ${p.lv}` : 'La scheda del tuo eroe';
-  $('main').innerHTML = ({ home: vHome, gioco: vGioco, pcs: vScheda, lib: vRicerca, notes: vNotes, dice: vDice })[tab]();
+  $('main').innerHTML = ({ home: vHome, gioco: vGioco, tavolo: vTavolo, pcs: vScheda, lib: vRicerca, notes: vNotes, dice: vDice })[tab]();
   if (tab === 'dice') { mount3d(); paintRes(); }
+  if (tab === 'tavolo') disegnaTav();
 }
 
 /* Menu iniziale: cartelli di legno come nel Grimorio */
@@ -60,6 +74,7 @@ function vHome() {
   <button class="pgcur" onclick="scaffale()">${p ? `<b>${esc(p.n)}</b><small>${esc(p.cl || 'Senza classe')} · livello ${p.lv} · cambia personaggio</small>` : '<b>Crea il tuo personaggio</b><small>o importa la scheda che ti hanno mandato</small>'}</button>
   <div class="post">
   ${sg('gioco', '⚔', 'Gioco', 'Punti ferita, attacchi, incantesimi', 'r')}
+  ${sg('tavolo', '🗺', 'Tavolo', 'La mappa di gioco', 'l')}
   ${sg('pcs', '🛡', 'Scheda', 'Il personaggio completo', 'l')}
   ${sg('lib', '🔎', 'Ricerca', 'Incantesimi e oggetti', 'r')}
   ${sg('dice', '🎲', 'Dadi', 'Tira i dadi', 'l')}
@@ -70,9 +85,10 @@ function vHome() {
 
 /* Scaffale: i personaggi salvati sul telefono */
 function scaffale() {
-  const L = S.pcs.map(p => `<button class="pgrow ${p.id === S.cur ? 'on' : ''}" onclick="scegliPg('${p.id}')"><b>${esc(p.n)}</b><small>${esc(p.cl || 'Senza classe')} · lv ${p.lv} · PF ${p.hp} · CA ${p.ac}</small></button>`).join('');
+  const L = S.pcs.map(p => `<button class="pgrow ${p.id === S.cur ? 'on' : ''}" onclick="scegliPg('${p.id}')"><b>${esc(p.n)}${p.demo ? ' <small>· di prova</small>' : ''}</b><small>${esc(p.cl || 'Senza classe')} · lv ${p.lv} · PF ${p.hp} · CA ${p.ac}</small></button>`).join('');
   openDlg('I tuoi personaggi', `${L ? `<div class="pglist">${L}</div>` : '<p class="sub">Nessun personaggio su questo telefono.</p>'}
   <div class="row"><button class="pri" onclick="nuovoPg()">Nuovo personaggio</button><button onclick="incolla()">Incolla</button><button onclick="$('impf').click()">Da file</button></div>
+  <div class="row">${S.pcs.some(p => p.demo) ? '<button onclick="togliDemo()">Togli i personaggi di prova</button>' : '<button onclick="caricaDemo()">Personaggi di prova</button>'}</div>
   ${S.cur ? `<div class="row"><button onclick="invia(S.cur)">Invia</button><button onclick="esportaPg(S.cur)">Esporta in file</button></div>` : ''}
   <input id="impf" type="file" accept=".json,application/json" hidden onchange="importData(this)">
   <div id="dmsg"></div><div class="row"><button onclick="closeDlg()">Chiudi</button></div>`);
@@ -386,6 +402,7 @@ if (IN_APP) checkVersion = async function () {
 
 /* Installazione come app web (PWA); nell'APK non serve */
 let installPrompt = null;
+addEventListener('resize', () => { if (tab === 'tavolo') disegnaTav(); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
 function installaApp() { if (installPrompt) { installPrompt.prompt(); installPrompt = null; return true; } return false; }
 function appInstallata() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }

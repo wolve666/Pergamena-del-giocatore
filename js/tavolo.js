@@ -1,0 +1,116 @@
+/* Pergamena · Tavolo: la mappa scheletrica del gioco sul telefono del giocatore.
+   Niente pittura né illustrazioni: griglia, terreni per tipo, muri, porte, ostacoli e pedine.
+   Per ora mostra il tavolo di prova (js/demo-tavolo.js, la scena di esempio dell'Atelier);
+   quando ci sarà la stanza di gioco lo stesso disegno riceverà il tavolo vero dal master.
+   Fuori dal combattimento il movimento è libero: tocchi la tua pedina, poi la casella. */
+
+const CHIAVE_TAV = 'pergamena.tavolo';
+let TAV = null, TZOOM = 1, TSEL = null, TINFO = '';
+
+function caricaTavolo() {
+  if (TAV) return TAV;
+  try { const t = JSON.parse(localStorage.getItem(CHIAVE_TAV)); if (t && t.formato === 'tavolo') TAV = t; } catch (e) {}
+  if (!TAV) TAV = JSON.parse(JSON.stringify(TAVOLO_DEMO));
+  return TAV;
+}
+function salvaTavolo() { try { localStorage.setItem(CHIAVE_TAV, JSON.stringify(TAV)); } catch (e) {} }
+function resetTavolo() { TAV = JSON.parse(JSON.stringify(TAVOLO_DEMO)); TSEL = null; TINFO = 'Tavolo di prova rimesso come all’inizio.'; salvaTavolo(); r(); }
+
+// La pedina del giocatore: quella con il nome del personaggio corrente.
+const normN = s => String(s || '').toLowerCase().trim();
+function miaPedina() { const p = curPg(); return p ? TAV.pedine.find(d => d.tipo === 'giocatore' && normN(d.nome) === normN(p.n)) : null; }
+
+function vTavolo() {
+  caricaTavolo();
+  const mia = miaPedina(), p = curPg();
+  const aiuto = mia ? 'Tocca la tua pedina, poi la casella dove vuoi andare. Tocca il resto per sapere cos’è.'
+    : p ? `Sul tavolo non c’è una pedina di ${esc(p.n)}: scegli uno dei personaggi di prova per muoverti.` : 'Scegli un personaggio per muoverti sul tavolo.';
+  return `<div class="bar2"><h2 style="margin:0;margin-right:auto">Tavolo</h2><button onclick="zoomTav(1/1.25)" aria-label="Allontana">−</button><button onclick="zoomTav(1.25)" aria-label="Avvicina">+</button></div>
+  <div class="tavinfo">${TAV.demo ? '<b>Tavolo di prova</b> · ' : ''}${esc(TAV.nome)} · fuori combattimento: movimento libero</div>
+  <div class="tavscroll" id="tavscroll"><canvas id="tavola"></canvas></div>
+  <div class="dmsg i" id="tavmsg">${esc(TINFO || aiuto)}</div>
+  <div class="tavleg"><span><i class="lg pg"></i>Eroi</span><span><i class="lg mo"></i>Creature</span><span><i class="lg po"></i>Porta chiusa</span><span><i class="lg pa"></i>Porta aperta</span><span><i class="lg ac"></i>Acqua</span><span><i class="lg ro"></i>Ostacolo</span></div>
+  ${TAV.demo ? '<div class="row"><button onclick="resetTavolo()">Rimetti il tavolo di prova come all’inizio</button></div>' : ''}`;
+}
+
+function zoomTav(k) { TZOOM = Math.max(.5, Math.min(3, TZOOM * k)); disegnaTav(); }
+
+// ---------- Geometria: muri e aperture ----------
+const segmentiMuro = m => { const s = []; for (let i = 0; i < m.punti.length - 1; i++) s.push([m.punti[i], m.punti[i + 1]]); if (m.chiuso && m.punti.length > 2) s.push([m.punti[m.punti.length - 1], m.punti[0]]); return s; };
+// le porte segrete chiuse, per il giocatore, sono muro
+const apVisibile = a => a.tipo !== 'segreta' || a.aperta;
+
+function disegnaTav() {
+  const tela = $('tavola'), box = $('tavscroll'); if (!tela || !box) return;
+  const T = TAV, dpr = Math.min(devicePixelRatio || 1, 2);
+  const C = Math.max(18, Math.floor((box.clientWidth - 2) / T.w)) * TZOOM, W = T.w * C, H = T.h * C;
+  tela.style.width = W + 'px'; tela.style.height = H + 'px'; tela.width = Math.round(W * dpr); tela.height = Math.round(H * dpr);
+  const g = tela.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); tela._c = C;
+  // caselle
+  const COL = ['#efe3c2', '#9cc3d8', '#e3d6a6', '#8d8478', '#e2d1ad'];
+  for (let y = 0; y < T.h; y++) for (let x = 0; x < T.w; x++) {
+    const k = +T.caselle[y * T.w + x] || 0; g.fillStyle = COL[k]; g.fillRect(x * C, y * C, C, C);
+    if (k === 2) { g.strokeStyle = '#b9a874'; g.lineWidth = 1; g.beginPath(); for (let q = -1; q < 2; q++) { g.moveTo(x * C + q * C / 2, y * C + C); g.lineTo(x * C + q * C / 2 + C, y * C); } g.stroke(); }
+  }
+  // griglia
+  g.strokeStyle = 'rgba(60,45,30,.22)'; g.lineWidth = 1; g.beginPath();
+  for (let x = 0; x <= T.w; x++) { g.moveTo(x * C + .5, 0); g.lineTo(x * C + .5, H); }
+  for (let y = 0; y <= T.h; y++) { g.moveTo(0, y * C + .5); g.lineTo(W, y * C + .5); }
+  g.stroke();
+  // ostacoli (alberi, massi, colonne…)
+  for (const o of T.ostacoli) { g.fillStyle = 'rgba(90,82,72,.55)'; g.beginPath(); g.arc(o.x * C, o.y * C, Math.max(.25, o.r) * C, 0, 7); g.fill(); }
+  // muri, con i buchi delle aperture visibili
+  g.lineCap = 'round';
+  for (const m of T.muri) segmentiMuro(m).forEach(([a, b], i) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, buchi = T.aperture.filter(ap => ap.muro === m.id && ap.seg === i && apVisibile(ap)).map(ap => [ap.t - ap.larghezza / 2 / L, ap.t + ap.larghezza / 2 / L]).sort((p, q) => p[0] - q[0]);
+    const tratto = (s, e) => { if (e - s < 1e-4) return; g.beginPath(); g.moveTo((a[0] + (b[0] - a[0]) * s) * C, (a[1] + (b[1] - a[1]) * s) * C); g.lineTo((a[0] + (b[0] - a[0]) * e) * C, (a[1] + (b[1] - a[1]) * e) * C); g.stroke(); };
+    g.strokeStyle = '#2a2320'; g.lineWidth = Math.max(3, C * .16); let t0 = 0;
+    for (const [s, e] of buchi) { tratto(t0, Math.max(t0, s)); t0 = Math.max(t0, e); } tratto(t0, 1);
+    // aperture: porte colorate, finestre azzurre, archi vuoti
+    for (const ap of T.aperture.filter(ap => ap.muro === m.id && ap.seg === i && apVisibile(ap))) {
+      const s = ap.t - ap.larghezza / 2 / L, e = ap.t + ap.larghezza / 2 / L;
+      if (ap.tipo === 'arco') continue;
+      g.strokeStyle = ap.tipo === 'finestra' ? '#5aa9d6' : ap.aperta ? '#5f9a3a' : '#8a4b1c';
+      g.lineWidth = Math.max(3, C * (ap.tipo === 'finestra' ? .1 : .2)); if (ap.aperta) g.setLineDash([C * .18, C * .12]);
+      tratto(s, e); g.setLineDash([]);
+    }
+  });
+  // pedine
+  const mia = miaPedina();
+  for (const d of T.pedine) {
+    if (d.x == null || d.nascosta) continue;
+    const t = d.taglia || 1, cx = (d.x + t / 2) * C, cy = (d.y + t / 2) * C, R = t * C * .42, col = d.tipo === 'giocatore' ? '#2b6fb8' : d.tipo === 'png' ? '#c9a227' : '#b23a2c';
+    g.fillStyle = '#fbf3de'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+    g.strokeStyle = col; g.lineWidth = Math.max(2, C * .1); g.stroke();
+    if (d === mia) { g.strokeStyle = '#d9a944'; g.lineWidth = Math.max(2, C * .07); g.beginPath(); g.arc(cx, cy, R + C * .1, 0, 7); g.stroke(); }
+    if (TSEL === d) { g.setLineDash([4, 3]); g.strokeStyle = '#d9a944'; g.lineWidth = 2; g.strokeRect(d.x * C + 2, d.y * C + 2, t * C - 4, t * C - 4); g.setLineDash([]); }
+    g.fillStyle = '#2a2320'; g.font = `700 ${Math.round(R * .9)}px Almendra, Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(d.nome.split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase(), cx, cy + 1);
+  }
+  tela.onclick = e => toccaTav(e, tela);
+}
+
+function toccaTav(e, tela) {
+  const rc = tela.getBoundingClientRect(), C = tela._c, px = (e.clientX - rc.left) / C, py = (e.clientY - rc.top) / C, cx = Math.floor(px), cy = Math.floor(py);
+  const T = TAV, mia = miaPedina(), msg = t => { TINFO = t; const m = $('tavmsg'); if (m) m.textContent = t; };
+  const ped = [...T.pedine].reverse().find(d => d.x != null && !d.nascosta && px >= d.x && py >= d.y && px < d.x + (d.taglia || 1) && py < d.y + (d.taglia || 1));
+  if (ped && ped === mia) { TSEL = TSEL === mia ? null : mia; msg(TSEL ? 'Ora tocca la casella dove vuoi andare.' : 'Pedina lasciata.'); disegnaTav(); return; }
+  if (ped) { msg(`${ped.nome}${ped.tipo === 'giocatore' ? ' (compagno)' : ped.tipo === 'png' ? ' (personaggio non giocante)' : ''}`); return; }
+  if (TSEL) {
+    const k = +T.caselle[cy * T.w + cx] || 0;
+    if (cx < 0 || cy < 0 || cx >= T.w || cy >= T.h) return;
+    if (k === 3) { msg('Lì c’è la roccia: non ci puoi andare.'); return; }
+    const pr = { x: TSEL.x, y: TSEL.y }; TSEL.x = cx; TSEL.y = cy;
+    const passi = Math.max(Math.abs(cx - pr.x), Math.abs(cy - pr.y));
+    msg(`Ti sei spostato di ${passi} ${passi === 1 ? 'casella' : 'caselle'} (${(passi * T.metri).toLocaleString('it-IT')} m).`);
+    TSEL = null; salvaTavolo(); disegnaTav(); return;
+  }
+  // porta, ostacolo o casella
+  for (const m of T.muri) for (const [i, [a, b]] of segmentiMuro(m).entries())
+    for (const ap of T.aperture.filter(ap => ap.muro === m.id && ap.seg === i && apVisibile(ap))) {
+      const x = a[0] + (b[0] - a[0]) * ap.t, y = a[1] + (b[1] - a[1]) * ap.t;
+      if (Math.hypot(px - x, py - y) < Math.max(.6, ap.larghezza / 2)) { msg(ap.tipo === 'finestra' ? 'Una finestra.' : ap.tipo === 'arco' ? 'Un passaggio ad arco.' : ap.aperta ? 'Una porta aperta.' : 'Una porta chiusa: per aprirla chiedi al master.'); return; }
+    }
+  const o = T.ostacoli.find(o => Math.hypot(px - o.x, py - o.y) < Math.max(.4, o.r)); if (o) { msg(o.nome + '.'); return; }
+  msg(['Terreno libero.', 'Acqua: terreno difficile.', 'Terreno difficile.', 'Roccia: non si passa.', 'Pavimento.'][+T.caselle[cy * T.w + cx] || 0]);
+}

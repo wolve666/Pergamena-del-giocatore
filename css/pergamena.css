@@ -29,3 +29,14 @@
 .pgts button{padding:6px 4px;font-size:14px}.pgts b{color:var(--gold);margin-left:2px}
 .pgtot{font:700 24px/1 Almendra,Georgia,serif;color:var(--gold)}.pgtot.crit{color:var(--green)}.pgtot.fum{color:var(--red)}
 .abl em{color:var(--gold);font-style:normal;font-weight:700}
+
+/* Tavolo: mappa scheletrica */
+.tavinfo{color:var(--mute);font-size:14px;margin:2px 0 8px}
+.tavscroll{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px;background:#efe3c2;-webkit-overflow-scrolling:touch}
+.tavscroll canvas{display:block;touch-action:manipulation}
+.tavleg{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 0;color:var(--mute);font-size:13px}
+.tavleg span{display:flex;align-items:center;gap:5px}
+.lg{display:inline-block;width:14px;height:14px;border-radius:50%;border:3px solid}
+.lg.pg{border-color:#2b6fb8;background:#fbf3de}.lg.mo{border-color:#b23a2c;background:#fbf3de}
+.lg.po,.lg.pa,.lg.ac,.lg.ro{border:0;border-radius:3px;width:16px}
+.lg.po{background:#8a4b1c;height:6px}.lg.pa{background:repeating-linear-gradient(90deg,#5f9a3a 0 4px,transparent 4px 7px);height:6px}.lg.ac{background:#9cc3d8}.lg.ro{background:#8d8478}
