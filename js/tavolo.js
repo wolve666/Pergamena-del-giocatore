@@ -37,8 +37,8 @@ function entraStanza(codice) {
     stato: s => { const e = $('stst'); if (e) e.textContent = STATI_ST[s] || s; if (s === 'dentro') { const p = curPg(); if (p) STANZA.invia('scheda', p); } },
     messaggio: m => {
       if (m.tipo === 'tavolo' && m.dati && m.dati.formato === 'tavolo') {
-        TAV = m.dati; if (TSEL) TSEL = TAV.pedine.find(d => d.id === TSEL.id) || null; salvaTavolo();
-        if (tab === 'tavolo') disegnaTav();
+        const eraDemo = TAV && TAV.demo; TAV = m.dati; if (TSEL) TSEL = TAV.pedine.find(d => d.id === TSEL.id) || null; salvaTavolo();
+        if (tab === 'tavolo') { if (eraDemo) r(); else { const i = $('tavinfo'); if (i) i.innerHTML = infoTav(); disegnaTav(); } }
       }
     },
   });
@@ -59,13 +59,19 @@ function vTavolo() {
     : p ? `Sul tavolo non c’è una pedina di ${esc(p.n)}: scegli uno dei personaggi di prova per muoverti.` : 'Scegli un personaggio per muoverti sul tavolo.';
   return `<div class="bar2"><h2 style="margin:0;margin-right:auto">Tavolo</h2><button onclick="zoomTav(1/1.25)" aria-label="Allontana">−</button><button onclick="zoomTav(1.25)" aria-label="Avvicina">+</button></div>
   ${boxStanza()}
-  <div class="tavinfo">${TAV.demo ? '<b>Tavolo di prova</b> · ' : '<b>Partita</b> · '}${esc(TAV.nome)} · fuori combattimento: movimento libero</div>
+  <div class="tavinfo" id="tavinfo">${infoTav()}</div>
   <div class="tavscroll" id="tavscroll"><canvas id="tavola"></canvas></div>
   <div class="dmsg i" id="tavmsg">${esc(TINFO || aiuto)}</div>
   <div class="tavleg"><span><i class="lg pg"></i>Eroi</span><span><i class="lg mo"></i>Creature</span><span><i class="lg po"></i>Porta chiusa</span><span><i class="lg pa"></i>Porta aperta</span><span><i class="lg ac"></i>Acqua</span><span><i class="lg ro"></i>Ostacolo</span></div>
   ${TAV.demo ? '<div class="row"><button onclick="resetTavolo()">Rimetti il tavolo di prova come all’inizio</button></div>' : ''}`;
 }
 
+// riga sopra la mappa: tavolo di prova o partita, e se si è in combattimento (dal Grimorio: turno = chi sta agendo)
+function infoTav() {
+  const c = !TAV.combattimento ? 'fuori combattimento: movimento libero' : TAV.turno && TAV.turno === TAV.tua ? '<b>combattimento: è il tuo turno</b>' : 'combattimento: aspetta il tuo turno';
+  return `${TAV.demo ? '<b>Tavolo di prova</b> · ' : '<b>Partita</b> · '}${esc(TAV.nome)} · ${c}`;
+}
+const fuoriTurno = () => TAV.combattimento && TAV.turno && TAV.turno !== TAV.tua;
 function zoomTav(k) { TZOOM = Math.max(.5, Math.min(3, TZOOM * k)); disegnaTav(); }
 
 // ---------- Geometria: muri e aperture ----------
@@ -127,6 +133,7 @@ function toccaTav(e, tela) {
   const rc = tela.getBoundingClientRect(), C = tela._c, px = (e.clientX - rc.left) / C, py = (e.clientY - rc.top) / C, cx = Math.floor(px), cy = Math.floor(py);
   const T = TAV, mia = miaPedina(), msg = t => { TINFO = t; const m = $('tavmsg'); if (m) m.textContent = t; };
   const ped = [...T.pedine].reverse().find(d => d.x != null && !d.nascosta && px >= d.x && py >= d.y && px < d.x + (d.taglia || 1) && py < d.y + (d.taglia || 1));
+  if (ped && ped === mia && fuoriTurno()) { msg('Siete in combattimento: puoi muoverti solo nel tuo turno.'); return; }
   if (ped && ped === mia) { TSEL = TSEL === mia ? null : mia; msg(TSEL ? 'Ora tocca la casella dove vuoi andare.' : 'Pedina lasciata.'); disegnaTav(); return; }
   if (ped) { msg(`${ped.nome}${ped.tipo === 'giocatore' ? ' (compagno)' : ped.tipo === 'png' ? ' (personaggio non giocante)' : ''}`); return; }
   if (TSEL) {
