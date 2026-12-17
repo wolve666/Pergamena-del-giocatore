@@ -40,3 +40,7 @@
 .lg.pg{border-color:#2b6fb8;background:#fbf3de}.lg.mo{border-color:#b23a2c;background:#fbf3de}
 .lg.po,.lg.pa,.lg.ac,.lg.ro{border:0;border-radius:3px;width:16px}
 .lg.po{background:#8a4b1c;height:6px}.lg.pa{background:repeating-linear-gradient(90deg,#5f9a3a 0 4px,transparent 4px 7px);height:6px}.lg.ac{background:#9cc3d8}.lg.ro{background:#8d8478}
+.stbox{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin:4px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#0004}
+.stbox label{display:flex;flex-direction:column;gap:4px;color:var(--mute);font-size:13px;flex:1}
+.stbox input{font:700 22px Almendra,Georgia,serif;letter-spacing:4px;text-transform:uppercase;width:100%;max-width:160px}
+.stbox.on{align-items:center;justify-content:space-between}.stbox.on b{color:var(--gold);letter-spacing:2px}.stbox.on i{font-style:normal;color:var(--mute)}
