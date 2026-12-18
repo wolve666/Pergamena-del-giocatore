@@ -37,12 +37,14 @@ function entraStanza(codice) {
     stato: s => { const e = $('stst'); if (e) e.textContent = STATI_ST[s] || s; if (s === 'dentro') mandaScheda(true); },
     messaggio: m => {
       if (m.tipo === 'tavolo' && m.dati && m.dati.formato === 'tavolo') {
-        const eraDemo = TAV && TAV.demo, eraScontro = TAV && !!TAV.combattimento, eraTurno = TAV && TAV.turno, eraMio = TAV && JSON.stringify(TAV.mio || null);
+        const eraMappa = TAV && TAV.mappa, eraDemo = TAV && TAV.demo, eraScontro = TAV && !!TAV.combattimento, eraTurno = TAV && TAV.turno, eraMio = TAV && JSON.stringify(TAV.mio || null);
         TAV = m.dati; if (TSEL) TSEL = TAV.pedine.find(d => d.id === TSEL.id) || null; salvaTavolo();
         if (!eraScontro && TAV.combattimento) avvisoBreve('Inizia lo scontro!');
+        // passo 5: il personaggio è passato su un'altra mappa (scala, porta, portale)
+        if (eraMappa && TAV.mappa && eraMappa !== TAV.mappa) { TSEL = null; avvisoBreve('Sei in ' + TAV.mappa); }
         if (tab === 'tavolo') {
           // cambia il pannello sotto la mappa (inizio o fine scontro, cambio di turno): ridisegno tutto
-          if (eraDemo || eraScontro !== !!TAV.combattimento || eraTurno !== TAV.turno || (TAV.combattimento && eraMio !== JSON.stringify(TAV.mio || null))) ridisegnaSeLibero();
+          if (eraDemo || eraMappa !== TAV.mappa || eraScontro !== !!TAV.combattimento || eraTurno !== TAV.turno || (TAV.combattimento && eraMio !== JSON.stringify(TAV.mio || null))) ridisegnaSeLibero();
           else { const i = $('tavinfo'); if (i) i.innerHTML = infoTav(); disegnaTav(); }
         }
       }
@@ -183,9 +185,13 @@ function azioneSu(segno) {
 
 // riga sopra la mappa: tavolo di prova o partita, e se si è in combattimento (dal Grimorio: turno = chi sta agendo)
 function infoTav() {
+  // gruppo diviso "a giro": fuori combattimento si muove un gruppo alla volta
+  if (TAV.giro === 'attesa') return `<b>Partita</b> · ${esc(TAV.nome)} · <b>il gruppo è diviso: tocca all’altro gruppo</b>`;
+  if (TAV.giro === 'tuo' && !TAV.fermi) return `<b>Partita</b> · ${esc(TAV.nome)} · <b>tocca al tuo gruppo</b> <button class="mini" onclick="passaGruppo()">Passa al gruppo dopo</button>`;
   const c = TAV.fermi ? '<b>movimenti fermati dal master</b>' : !TAV.combattimento ? 'fuori combattimento: movimento libero' : TAV.turno && TAV.turno === TAV.tua ? '<b>combattimento: è il tuo turno</b>' : 'combattimento: aspetta il tuo turno';
   return `${TAV.demo ? '<b>Tavolo di prova</b> · ' : '<b>Partita</b> · '}${esc(TAV.nome)} · ${c}`;
 }
+function passaGruppo() { if (STANZA && STANZA.invia('passa-gruppo', {})) { TINFO = 'Hai passato la mano all’altro gruppo.'; } else TINFO = 'Non sei collegato al master.'; const m = $('tavmsg'); if (m) m.textContent = TINFO; }
 const fuoriTurno = () => TAV.combattimento && TAV.turno && TAV.turno !== TAV.tua;
 function zoomTav(k) { TZOOM = Math.max(.5, Math.min(4, TZOOM * k)); disegnaTav(); }
 
@@ -288,6 +294,7 @@ function toccaTav(e, tela) {
   const rc = tela.getBoundingClientRect(), C = tela._c, px = (e.clientX - rc.left) / C, py = (e.clientY - rc.top) / C, cx = Math.floor(px), cy = Math.floor(py);
   const T = TAV, mia = miaPedina(), msg = t => { TINFO = t; const m = $('tavmsg'); if (m) m.textContent = t; };
   const ped = [...T.pedine].reverse().find(d => d.x != null && !d.nascosta && px >= d.x && py >= d.y && px < d.x + (d.taglia || 1) && py < d.y + (d.taglia || 1));
+  if (ped && ped === mia && T.giro === 'attesa') { msg('Il gruppo è diviso: ora tocca all’altro gruppo. Aspetta che passino la mano.'); return; }
   if (ped && ped === mia && T.fermi) { msg('Il master ha fermato i movimenti: aspetta il suo via.'); return; }
   if (ped && ped === mia && fuoriTurno()) { msg('Siete in combattimento: puoi muoverti solo nel tuo turno.'); return; }
   if (ped && ped === mia) { TSEL = TSEL === mia ? null : mia; msg(TSEL ? 'Ora tocca la casella dove vuoi andare.' : 'Pedina lasciata.'); disegnaTav(); return; }

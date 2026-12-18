@@ -32,6 +32,7 @@
 
 /* Tavolo: mappa scheletrica */
 .tavinfo{color:var(--mute);font-size:14px;margin:2px 0 8px}
+.tavinfo .mini{font-size:13px;padding:3px 8px;margin-left:6px}
 .tavscroll{overflow:hidden;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;max-height:62vh;border:1px solid var(--line);border-radius:10px;background:#efe3c2;-webkit-overflow-scrolling:touch}
 .tavscroll canvas{display:block;touch-action:none}
 .tavleg{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 0;color:var(--mute);font-size:13px}
