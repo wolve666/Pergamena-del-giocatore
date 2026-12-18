@@ -33,16 +33,16 @@ function entraStanza(codice) {
   if (codice.length !== 4) { TINFO = 'Il codice della stanza ha 4 lettere: lo vedi sullo schermo del master.'; r(); return; }
   if (STANZA) STANZA.esci();
   localStorage.setItem(CHIAVE_STANZA, codice);
-  STANZA = Stanza.entra(codice, () => { const p = curPg(); return { id: idTelefono(), nome: p ? p.n : 'Giocatore', pg: p ? p.n : '' }; }, {
+  STANZA = Stanza.entra(codice, () => { const p = curPg(); return { id: idTelefono(), nome: p ? p.n : 'Giocatore', pg: p ? p.n : '', versione: PERGAMENA_VERSIONE }; }, {
     stato: s => { const e = $('stst'); if (e) e.textContent = STATI_ST[s] || s; if (s === 'dentro') mandaScheda(true); },
     messaggio: m => {
       if (m.tipo === 'tavolo' && m.dati && m.dati.formato === 'tavolo') {
-        const eraDemo = TAV && TAV.demo, eraScontro = TAV && !!TAV.combattimento, eraTurno = TAV && TAV.turno;
+        const eraDemo = TAV && TAV.demo, eraScontro = TAV && !!TAV.combattimento, eraTurno = TAV && TAV.turno, eraMio = TAV && JSON.stringify(TAV.mio || null);
         TAV = m.dati; if (TSEL) TSEL = TAV.pedine.find(d => d.id === TSEL.id) || null; salvaTavolo();
         if (!eraScontro && TAV.combattimento) avvisoBreve('Inizia lo scontro!');
         if (tab === 'tavolo') {
           // cambia il pannello sotto la mappa (inizio o fine scontro, cambio di turno): ridisegno tutto
-          if (eraDemo || eraScontro !== !!TAV.combattimento || eraTurno !== TAV.turno) ridisegnaSeLibero();
+          if (eraDemo || eraScontro !== !!TAV.combattimento || eraTurno !== TAV.turno || (TAV.combattimento && eraMio !== JSON.stringify(TAV.mio || null))) ridisegnaSeLibero();
           else { const i = $('tavinfo'); if (i) i.innerHTML = infoTav(); disegnaTav(); }
         }
       }
@@ -118,7 +118,7 @@ function vTavolo() {
   const mia = miaPedina(), p = curPg();
   const aiuto = mia ? 'Tocca la tua pedina, poi la casella dove vuoi andare. Tocca il resto per sapere cos’è.'
     : p ? `Sul tavolo non c’è una pedina di ${esc(p.n)}: scegli uno dei personaggi di prova per muoverti.` : 'Scegli un personaggio per muoverti sul tavolo.';
-  return `<div class="bar2"><h2 style="margin:0;margin-right:auto">Tavolo</h2><button onclick="zoomTav(1/1.25)" aria-label="Allontana">−</button><button onclick="zoomTav(1.25)" aria-label="Avvicina">+</button></div>
+  return `<div class="bar2"><h2 style="margin:0;margin-right:auto">Tavolo</h2><span class="sub">un dito scorre · due dita zoom</span></div>
   ${boxStanza()}
   <div class="tavinfo" id="tavinfo">${infoTav()}</div>
   <div class="tavscroll" id="tavscroll"><canvas id="tavola"></canvas></div>
@@ -128,15 +128,57 @@ function vTavolo() {
   ${TAV.combattimento && p ? pannelloScontro(p) : ''}`;
 }
 
-// In combattimento, sotto la mappa: quello che il master vede nella scheda Scontro del Grimorio per questo
-// personaggio (PF, condizioni, attacchi, slot e risorse, incantesimi, abilità e azioni) più i tiri.
+// In combattimento, sotto la mappa: la STESSA scheda Scontro del Grimorio (cardC, da js/grimorio.js), solo quella
+// del proprio personaggio. Funziona come nel Grimorio: danni e cure, condizioni, attacchi (bonus e incantamento),
+// altri danni, slot e risorse, abilità. PF e condizioni sono quelli della scheda del giocatore, che torna al master;
+// iniziativa, effetti e concentrazione li manda il master (TAV.mio).
+const ID_MIO = 'tel-mio';
+function mioCombattente(p) {
+  const M = TAV.mio || {}, E = eqc(p);
+  let c = (S.cs || []).find(x => x.id === ID_MIO);
+  if (!c) c = { id: ID_MIO, k: 'pc', c: [], fx: [] };
+  S.cs = [c];
+  Object.assign(c, { pid: p.id, n: p.n, k: 'pc', i: M.i == null ? null : M.i, ac: E.hasAc ? E.ac : (+p.ac || 10), hp: p.stato.pf, max: +p.hp || 1, c: p.stato.cond.slice(), fx: M.fx || [], conc: M.conc || null, cq: M.cq || null, msg: GMSG, mk: 'i' });
+  return c;
+}
 function pannelloScontro(p) {
-  const G = partiGioco(p), mio = TAV.turno && TAV.turno === TAV.tua;
+  const mio = TAV.turno && TAV.turno === TAV.tua, c = mioCombattente(p);
+  S.turn = mio ? 0 : -1; S.round = TAV.round || 1;
+  let card = c.i == null ? '' : cardC(c, 0);
+  // il giocatore non toglie sé stesso dallo scontro e non cambia l'iniziativa: la tiene il master
+  card = card.replace(/<button class="x" onclick="delC\([^)]*\)"[^>]*>✕<\/button>/, '').replace('<input class="init"', '<input class="init" readonly tabindex="-1"');
   return `<section class="scontro">
-  <div class="bar2"><h2 style="margin:0;margin-right:auto">Scontro</h2><span class="sub">${esc(String(TAV.nome || '').replace(/^Grimorio · /, ''))}</span></div>
   <div class="dmsg ${mio ? 'r' : 'i'} sctu">${mio ? '⚡ Tocca a te: muoviti sulla mappa e agisci.' : 'Aspetta il tuo turno. Danni e condizioni che il master ti segna arrivano qui da soli.'}</div>
-  ${GMSG ? `<div class="dmsg i">${esc(GMSG)}</div>` : ''}
-  ${G.pf}${G.cond}${G.resto}${G.tiri}</section>`;
+  ${card || `<div class="dmsg i">${GMSG ? esc(GMSG) + ' · ' : ''}Il master non ha ancora segnato la tua iniziativa.</div>${partiGioco(p).pf}`}
+  ${typeof castPanel === 'function' ? castPanel() : ''}</section>`;
+}
+// i comandi della scheda Scontro sul proprio personaggio cambiano la scheda del giocatore (PF temporanei compresi)
+(function () {
+  const hp0 = hp, cond0 = cond;
+  hp = function (id, s) {
+    if (id !== ID_MIO) return hp0.apply(this, arguments);
+    const p = curPg(), e = $('a-' + id), v = Math.abs(Math.floor(+(e && e.value) || 0)); if (!p || !v) return;
+    GMSG = applicaPf(p, s < 0 ? -1 : 1, v); save(); mandaScheda(true); ridisegnaSeLibero();
+  };
+  cond = function (id, k) {
+    if (id !== ID_MIO) return cond0.apply(this, arguments);
+    const p = curPg(); if (!p) return; const c = p.stato.cond, i = c.indexOf(k); if (i < 0) c.push(k); else c.splice(i, 1);
+    save(); mandaScheda(true); ridisegnaSeLibero();
+  };
+})();
+
+// Azione su un'altra pedina (un compagno da curare, una creatura colpita): passa dal master, che la applica;
+// se il compagno gioca da un'altra Pergamena, la cura gli arriva da sola.
+let TBERS = null;
+function pannelloBersaglio(d) {
+  return `<b>${esc(d.nome)}</b>${d.tipo === 'giocatore' ? ' (compagno)' : d.tipo === 'png' ? ' (personaggio non giocante)' : ''}
+  <div class="row tbers"><input id="tbq" type="number" inputmode="numeric" min="1" placeholder="0" aria-label="Quantità"><button class="dmg" onclick="azioneSu(-1)">Danno</button><button class="heal" onclick="azioneSu(1)">Cura</button></div>`;
+}
+function azioneSu(segno) {
+  const e = $('tbq'), v = Math.abs(Math.floor(+(e && e.value) || 0)), m = $('tavmsg'); if (!TBERS || !v) { if (e) e.focus(); return; }
+  const ok = STANZA && STANZA.invia('azione', { id: TBERS.id, pf: segno * v });
+  TINFO = ok ? `${segno < 0 ? v + ' danni a ' : v + ' PF di cura a '}${TBERS.nome}: mandati al master.` : 'Non sei collegato al master: aspetta che torni la linea.';
+  TBERS = null; if (m) m.textContent = TINFO;
 }
 
 // riga sopra la mappa: tavolo di prova o partita, e se si è in combattimento (dal Grimorio: turno = chi sta agendo)
@@ -145,7 +187,37 @@ function infoTav() {
   return `${TAV.demo ? '<b>Tavolo di prova</b> · ' : '<b>Partita</b> · '}${esc(TAV.nome)} · ${c}`;
 }
 const fuoriTurno = () => TAV.combattimento && TAV.turno && TAV.turno !== TAV.tua;
-function zoomTav(k) { TZOOM = Math.max(.5, Math.min(3, TZOOM * k)); disegnaTav(); }
+function zoomTav(k) { TZOOM = Math.max(.5, Math.min(4, TZOOM * k)); disegnaTav(); }
+
+// ---------- Gesti sulla mappa, come una mappa del telefono ----------
+// un dito trascina e scorre la mappa, due dita avvicinano e allontanano (solo la mappa, non l'app),
+// un tocco breve è l'azione del caso (pedina, casella, porta). Sul computer: rotella con Ctrl per lo zoom.
+function gestiTav(box, tela) {
+  if (box._gesti) return; box._gesti = 1;
+  const P = new Map(); let tocco = null, pinza = null, ridis = 0;
+  const zoomA = (k, cx, cy) => {
+    const r0 = box.getBoundingClientRect(), x = cx - r0.left, y = cy - r0.top, fx = (box.scrollLeft + x) / (TZOOM), fy = (box.scrollTop + y) / (TZOOM);
+    const z = Math.max(.5, Math.min(4, TZOOM * k)); if (z === TZOOM) return; TZOOM = z;
+    if (!ridis) ridis = requestAnimationFrame(() => { ridis = 0; disegnaTav(); box.scrollLeft = fx * TZOOM - x; box.scrollTop = fy * TZOOM - y; });
+  };
+  box.addEventListener('pointerdown', e => {
+    try { box.setPointerCapture(e.pointerId); } catch (x) {} P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (P.size === 1) tocco = { x: e.clientX, y: e.clientY, t: Date.now(), sl: box.scrollLeft, st: box.scrollTop, mosso: false };
+    else { tocco = null; const [a, b] = [...P.values()]; pinza = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; }
+  });
+  box.addEventListener('pointermove', e => {
+    if (!P.has(e.pointerId)) return; P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (P.size >= 2 && pinza) { const [a, b] = [...P.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1; zoomA(d / pinza.d, (a.x + b.x) / 2, (a.y + b.y) / 2); pinza.d = d; return; }
+    if (tocco) { const dx = e.clientX - tocco.x, dy = e.clientY - tocco.y; if (Math.abs(dx) + Math.abs(dy) > 8) tocco.mosso = true; if (tocco.mosso) { box.scrollLeft = tocco.sl - dx; box.scrollTop = tocco.st - dy; } }
+  });
+  const fine = e => {
+    if (!P.has(e.pointerId)) return; P.delete(e.pointerId);
+    if (tocco && !tocco.mosso && e.type === 'pointerup' && Date.now() - tocco.t < 600) toccaTav(e, $('tavola') || tela);
+    if (P.size < 2) pinza = null; if (!P.size) tocco = null;
+  };
+  box.addEventListener('pointerup', fine); box.addEventListener('pointercancel', fine);
+  box.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomA(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY); }, { passive: false });
+}
 
 // ---------- Geometria: muri e aperture ----------
 const segmentiMuro = m => { const s = []; for (let i = 0; i < m.punti.length - 1; i++) s.push([m.punti[i], m.punti[i + 1]]); if (m.chiuso && m.punti.length > 2) s.push([m.punti[m.punti.length - 1], m.punti[0]]); return s; };
@@ -209,7 +281,7 @@ function disegnaTav() {
     g.fillStyle = '#2a2320'; g.font = `700 ${Math.round(R * .9)}px Almendra, Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(d.nome.split(/\s+/).map(s => s[0]).join('').slice(0, 2).toUpperCase(), cx, cy + 1);
   }
-  tela.onclick = e => toccaTav(e, tela);
+  gestiTav(box, tela);
 }
 
 function toccaTav(e, tela) {
@@ -219,6 +291,7 @@ function toccaTav(e, tela) {
   if (ped && ped === mia && T.fermi) { msg('Il master ha fermato i movimenti: aspetta il suo via.'); return; }
   if (ped && ped === mia && fuoriTurno()) { msg('Siete in combattimento: puoi muoverti solo nel tuo turno.'); return; }
   if (ped && ped === mia) { TSEL = TSEL === mia ? null : mia; msg(TSEL ? 'Ora tocca la casella dove vuoi andare.' : 'Pedina lasciata.'); disegnaTav(); return; }
+  if (ped && STANZA && !T.demo) { TBERS = ped; const m = $('tavmsg'); if (m) m.innerHTML = pannelloBersaglio(ped); return; }
   if (ped) { msg(`${ped.nome}${ped.tipo === 'giocatore' ? ' (compagno)' : ped.tipo === 'png' ? ' (personaggio non giocante)' : ''}`); return; }
   if (TSEL) {
     const k = +T.caselle[cy * T.w + cx] || 0;

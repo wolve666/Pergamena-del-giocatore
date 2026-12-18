@@ -32,8 +32,8 @@
 
 /* Tavolo: mappa scheletrica */
 .tavinfo{color:var(--mute);font-size:14px;margin:2px 0 8px}
-.tavscroll{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px;background:#efe3c2;-webkit-overflow-scrolling:touch}
-.tavscroll canvas{display:block;touch-action:manipulation}
+.tavscroll{overflow:hidden;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;max-height:62vh;border:1px solid var(--line);border-radius:10px;background:#efe3c2;-webkit-overflow-scrolling:touch}
+.tavscroll canvas{display:block;touch-action:none}
 .tavleg{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 0;color:var(--mute);font-size:13px}
 .tavleg span{display:flex;align-items:center;gap:5px}
 .lg{display:inline-block;width:14px;height:14px;border-radius:50%;border:3px solid}
@@ -49,3 +49,6 @@
 #avviso-stanza.on{opacity:1;transform:translate(-50%,0)}
 .scontro{margin-top:16px;padding-top:10px;border-top:2px solid var(--gold)}.scontro .sctu{font-weight:600}
 .lg.de{background:#4a4036;height:12px}.lg.bu{background:#120e0b;height:12px}
+
+.tbers{margin-top:6px}.tbers input{width:80px}
+.scontro .card .init[readonly]{pointer-events:none}
