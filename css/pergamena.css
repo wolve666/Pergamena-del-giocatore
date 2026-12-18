@@ -52,3 +52,7 @@
 
 .tbers{margin-top:6px}.tbers input{width:80px}
 .scontro .card .init[readonly]{pointer-events:none}
+/* barra in basso: 6 tasti sempre dentro lo schermo, anche con i caratteri di sistema grandi; niente righine sul fondo */
+nav{gap:2px;padding-left:4px;padding-right:4px;background:linear-gradient(180deg,#3a281b,#1f150e)}
+nav button{flex:1 1 0;min-width:0;max-width:none;padding:4px 8px 4px 3px;font-size:clamp(10px,2.9vw,13px);white-space:nowrap;overflow:hidden}
+nav button:nth-child(even){padding:4px 3px 4px 8px}
