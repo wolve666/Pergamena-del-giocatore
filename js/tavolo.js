@@ -138,7 +138,7 @@ function vTavolo() {
   <div class="tavinfo" id="tavinfo">${infoTav()}</div>
   <div class="tavscroll" id="tavscroll"><canvas id="tavola"></canvas></div>
   <div class="dmsg i" id="tavmsg">${esc(TINFO || aiuto)}</div>
-  <div class="tavleg"><span><i class="lg pg"></i>Eroi</span><span><i class="lg mo"></i>Creature</span><span><i class="lg po"></i>Porta chiusa</span><span><i class="lg pa"></i>Porta aperta</span><span><i class="lg ac"></i>Acqua</span><span><i class="lg ro"></i>Ostacolo</span>${TAV.nebbia ? '<span><i class="lg de"></i>Da esplorare</span><span><i class="lg bu"></i>Buio</span>' : ''}</div>
+  <div class="tavleg"><span><i class="lg pg"></i>Eroi</span><span><i class="lg mo"></i>Creature</span><span><i class="lg po"></i>Porta chiusa</span><span><i class="lg pa"></i>Porta aperta</span><span><i class="lg ac"></i>Acqua</span><span><i class="lg ro"></i>Ostacolo</span>${(TAV.passaggi || []).length ? '<span><i class="lg px"></i>Passaggio</span>' : ''}${TAV.nebbia ? '<span><i class="lg de"></i>Da esplorare</span><span><i class="lg bu"></i>Buio</span>' : ''}</div>
   ${TAV.demo ? '<div class="row"><button onclick="resetTavolo()">Rimetti il tavolo di prova come all’inizio</button></div>' : ''}
   ${TAV.combattimento && p ? pannelloScontro(p) : ''}`;
 }
@@ -273,6 +273,13 @@ function disegnaTav() {
   if (T.vede) for (let y = 0; y < T.h; y++) for (let x = 0; x < T.w; x++) { const i = y * T.w + x, k = +T.caselle[i] || 0; if (k < 8 && T.vede[i] === '0') { g.fillStyle = 'rgba(30,22,15,.38)'; g.fillRect(x * C, y * C, C, C); } }
   // ostacoli (alberi, massi, colonne…)
   for (const o of T.ostacoli) { g.fillStyle = 'rgba(90,82,72,.55)'; g.beginPath(); g.arc(o.x * C, o.y * C, Math.max(.25, o.r) * C, 0, 7); g.fill(); }
+  // passaggi verso altri luoghi (scale, botole, portali, porte collegate)
+  for (const q of T.passaggi || []) {
+    const x = q.x * C, y = q.y * C, R = Math.max(7, C * .34);
+    g.fillStyle = q.chiuso ? 'rgba(90,70,50,.85)' : 'rgba(31,110,128,.88)'; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill();
+    g.strokeStyle = '#fbf3de'; g.lineWidth = Math.max(1.5, C * .06); g.setLineDash([3, 2]); g.beginPath(); g.arc(x, y, R - 2, 0, 7); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#fbf3de'; g.font = `700 ${Math.round(R * 1.1)}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(q.chiuso ? '×' : '⇅', x, y + 1);
+  }
   // muri, con i buchi delle aperture visibili
   g.lineCap = 'round';
   for (const m of T.muri) segmentiMuro(m).forEach(([a, b], i) => {
@@ -332,6 +339,8 @@ function toccaTav(e, tela) {
       const x = a[0] + (b[0] - a[0]) * ap.t, y = a[1] + (b[1] - a[1]) * ap.t;
       if (Math.hypot(px - x, py - y) < Math.max(.6, ap.larghezza / 2)) { msg(ap.tipo === 'finestra' ? 'Una finestra.' : ap.tipo === 'arco' ? 'Un passaggio ad arco.' : ap.aperta ? 'Una porta aperta.' : 'Una porta chiusa: per aprirla chiedi al master.'); return; }
     }
+  const pz = (T.passaggi || []).find(q => Math.hypot(px - q.x, py - q.y) < .6);
+  if (pz) { msg(`${pz.nome}: porta in un altro luogo${pz.chiuso ? ', ma per ora è chiuso' : '. Portaci la tua pedina per passare'}.`); return; }
   const o = T.ostacoli.find(o => Math.hypot(px - o.x, py - o.y) < Math.max(.4, o.r)); if (o) { msg(o.nome + '.'); return; }
   if (T.caselle[cy * T.w + cx] === '9') { msg(T.nebbia ? 'Buio: lì non si va.' : 'Qui non siete ancora stati.'); return; }
   if (T.caselle[cy * T.w + cx] === '8') { msg('Da esplorare: la mappa continua.'); return; }
