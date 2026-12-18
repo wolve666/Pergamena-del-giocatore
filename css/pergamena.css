@@ -54,10 +54,13 @@
 .tbers{margin-top:6px}.tbers input{width:80px}
 .scontro .card .init[readonly]{pointer-events:none}
 /* barra in basso: 6 tasti sempre dentro lo schermo, anche con i caratteri di sistema grandi; niente righine sul fondo */
-nav{gap:2px;padding-left:4px;padding-right:4px;background:linear-gradient(180deg,#3a281b,#1f150e)}
-nav button{flex:1 1 0;min-width:0;max-width:none;padding:4px 8px 4px 3px;font-size:clamp(10px,2.9vw,13px);white-space:nowrap;overflow:hidden}
-nav button:nth-child(even){padding:4px 3px 4px 8px}
 .ricordi{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px;font-size:14px;color:var(--mute)}
 .ricordi .mini{font-size:13px;padding:3px 9px}
 .ricordi .mini.on{background:var(--gold,#d9a944);color:#2a2320;border-color:transparent}
 .lg.px{background:#1f6e80;border:2px dashed #fbf3de;border-radius:50%;width:14px;height:14px}
+/* Barra in basso ordinata (19/12): tasti tutti uguali, larghezza divisa in parti uguali, testo che si adatta allo schermo */
+nav{display:flex;justify-content:center;gap:6px;padding:8px max(8px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+nav button,nav button:nth-child(even){flex:1 1 0;min-width:0;max-width:150px;min-height:56px;margin:0;padding:6px 2px 5px;clip-path:none;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:clamp(10.5px,3.1vw,14px);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:inset 0 0 0 1.5px #2a1a0e,inset 0 1px 0 #ffffff30}
+nav button span,nav button.on span{font-size:clamp(17px,5vw,21px);line-height:1}
+nav button.on{box-shadow:inset 0 0 0 1.5px #f3d58a,0 0 12px #d9a94455}
+@media (max-width:340px){nav{gap:3px;padding-left:4px;padding-right:4px}nav button,nav button:nth-child(even){min-height:50px;border-radius:9px}}
