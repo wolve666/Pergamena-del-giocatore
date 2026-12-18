@@ -6,6 +6,12 @@
 
 const CHIAVE_TAV = 'pergamena.tavolo';
 let TAV = null, TZOOM = 1, TSEL = null, TINFO = '';
+// "Mappe del capitolo" (FEDERICO 18/12): le altre mappe già visitate del capitolo in corso, mandate dal master come ricordo
+// (solo lo scoperto, senza creature). TRIC = quale ricordo si sta guardando (null = la mappa dove sei).
+let RICORDI = (() => { try { return JSON.parse(localStorage.getItem('pergamena.ricordi')) || []; } catch (e) { return []; } })(), TRIC = null;
+const ricordo = () => TRIC != null && RICORDI[TRIC] ? RICORDI[TRIC] : null;
+const tavVista = () => (ricordo() || {}).mappa || TAV;
+function guardaRicordo(i) { TRIC = i; TSEL = null; TINFO = ricordo() ? 'È un ricordo: vedi solo quello che avete scoperto, senza creature.' : ''; r(); }
 
 function caricaTavolo() {
   if (TAV) return TAV;
@@ -47,6 +53,12 @@ function entraStanza(codice) {
           if (eraDemo || eraMappa !== TAV.mappa || eraScontro !== !!TAV.combattimento || eraTurno !== TAV.turno || (TAV.combattimento && eraMio !== JSON.stringify(TAV.mio || null))) ridisegnaSeLibero();
           else { const i = $('tavinfo'); if (i) i.innerHTML = infoTav(); disegnaTav(); }
         }
+      }
+      if (m.tipo === 'ricordi' && m.dati && Array.isArray(m.dati.lista)) {
+        const nomeVisto = ricordo() && ricordo().nome; RICORDI = m.dati.lista;
+        try { localStorage.setItem('pergamena.ricordi', JSON.stringify(RICORDI)); } catch (e) {}
+        const i = RICORDI.findIndex(x => x.nome === nomeVisto); TRIC = i >= 0 ? i : null;
+        if (tab === 'tavolo') ridisegnaSeLibero();
       }
       if (m.tipo === 'aggiunta' && m.dati && m.dati.testo) riceviAggiunta(m.dati);
       if (m.tipo === 'scontro' && m.dati && m.dati.id) riceviScontro(m.dati);
@@ -107,7 +119,7 @@ function mandaScheda(sempre) {
   if ((sempre || j !== ultimaScheda) && STANZA.invia('scheda', Object.assign({}, p, { _visto: VISTO }))) ultimaScheda = j;
 }
 setInterval(() => mandaScheda(false), 1500);
-function esciStanza() { if (STANZA) STANZA.esci(); STANZA = null; localStorage.removeItem(CHIAVE_STANZA); TAV = JSON.parse(JSON.stringify(TAVOLO_DEMO)); salvaTavolo(); TINFO = 'Sei uscito dalla stanza: torna il tavolo di prova.'; r(); }
+function esciStanza() { if (STANZA) STANZA.esci(); STANZA = null; localStorage.removeItem(CHIAVE_STANZA); RICORDI = []; TRIC = null; localStorage.removeItem('pergamena.ricordi'); TAV = JSON.parse(JSON.stringify(TAVOLO_DEMO)); salvaTavolo(); TINFO = 'Sei uscito dalla stanza: torna il tavolo di prova.'; r(); }
 function boxStanza() {
   if (STANZA) return `<div class="stbox on"><span>Stanza <b>${esc(STANZA.codice)}</b> · <i id="stst">${esc(STATI_ST[STANZA.stato] || '')}</i></span><button onclick="esciStanza()">Esci</button></div>`;
   return `<div class="stbox"><label>Codice della stanza<input id="stcod" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="LUPO" value="${esc(localStorage.getItem(CHIAVE_STANZA) || '')}"></label><button class="pri" onclick="entraStanza($('stcod').value)">Entra</button></div>`;
@@ -122,6 +134,7 @@ function vTavolo() {
     : p ? `Sul tavolo non c’è una pedina di ${esc(p.n)}: scegli uno dei personaggi di prova per muoverti.` : 'Scegli un personaggio per muoverti sul tavolo.';
   return `<div class="bar2"><h2 style="margin:0;margin-right:auto">Tavolo</h2><span class="sub">un dito scorre · due dita zoom</span></div>
   ${boxStanza()}
+  ${RICORDI.length && !TAV.demo ? `<div class="ricordi"><span>Mappe del capitolo</span><button class="mini${TRIC == null ? ' on' : ''}" onclick="guardaRicordo(null)">Dove sei</button>${RICORDI.map((x, i) => `<button class="mini${TRIC === i ? ' on' : ''}" onclick="guardaRicordo(${i})">${esc(x.nome)}</button>`).join('')}</div>` : ''}
   <div class="tavinfo" id="tavinfo">${infoTav()}</div>
   <div class="tavscroll" id="tavscroll"><canvas id="tavola"></canvas></div>
   <div class="dmsg i" id="tavmsg">${esc(TINFO || aiuto)}</div>
@@ -185,6 +198,7 @@ function azioneSu(segno) {
 
 // riga sopra la mappa: tavolo di prova o partita, e se si è in combattimento (dal Grimorio: turno = chi sta agendo)
 function infoTav() {
+  if (ricordo()) return `<b>Ricordo</b> · ${esc(ricordo().nome)} · solo quello che avete scoperto`;
   // gruppo diviso "a giro": fuori combattimento si muove un gruppo alla volta
   if (TAV.giro === 'attesa') return `<b>Partita</b> · ${esc(TAV.nome)} · <b>il gruppo è diviso: tocca all’altro gruppo</b>`;
   if (TAV.giro === 'tuo' && !TAV.fermi) return `<b>Partita</b> · ${esc(TAV.nome)} · <b>tocca al tuo gruppo</b> <button class="mini" onclick="passaGruppo()">Passa al gruppo dopo</button>`;
@@ -232,7 +246,7 @@ const apVisibile = a => a.tipo !== 'segreta' || a.aperta;
 
 function disegnaTav() {
   const tela = $('tavola'), box = $('tavscroll'); if (!tela || !box) return;
-  const T = TAV, dpr = Math.min(devicePixelRatio || 1, 2);
+  const T = tavVista(), dpr = Math.min(devicePixelRatio || 1, 2);
   const C = Math.max(18, Math.floor((box.clientWidth - 2) / T.w)) * TZOOM, W = T.w * C, H = T.h * C;
   tela.style.width = W + 'px'; tela.style.height = H + 'px'; tela.width = Math.round(W * dpr); tela.height = Math.round(H * dpr);
   const g = tela.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); tela._c = C;
@@ -292,7 +306,7 @@ function disegnaTav() {
 
 function toccaTav(e, tela) {
   const rc = tela.getBoundingClientRect(), C = tela._c, px = (e.clientX - rc.left) / C, py = (e.clientY - rc.top) / C, cx = Math.floor(px), cy = Math.floor(py);
-  const T = TAV, mia = miaPedina(), msg = t => { TINFO = t; const m = $('tavmsg'); if (m) m.textContent = t; };
+  const T = tavVista(), mia = ricordo() ? null : miaPedina(), msg = t => { TINFO = t; const m = $('tavmsg'); if (m) m.textContent = t; };
   const ped = [...T.pedine].reverse().find(d => d.x != null && !d.nascosta && px >= d.x && py >= d.y && px < d.x + (d.taglia || 1) && py < d.y + (d.taglia || 1));
   if (ped && ped === mia && T.giro === 'attesa') { msg('Il gruppo è diviso: ora tocca all’altro gruppo. Aspetta che passino la mano.'); return; }
   if (ped && ped === mia && T.fermi) { msg('Il master ha fermato i movimenti: aspetta il suo via.'); return; }
