@@ -65,3 +65,8 @@ nav button{flex:1 1 0;min-width:0;max-width:170px;margin:0;padding:4px 10px 4px 
 nav button:nth-child(even){padding:4px 4px 4px 10px}
 nav button span,nav button.on span{font-size:clamp(16px,4.8vw,20px)}
 @media (max-width:360px){nav{gap:1px;padding-left:3px;padding-right:3px}nav button{padding:4px 7px 4px 2px}nav button:nth-child(even){padding:4px 2px 4px 7px}}
+/* Legno liscio (FEDERICO 19/12): via le venature a righette diagonali da pannelli, tasti e barra */
+:root,body{--grain:linear-gradient(#0000,#0000)}
+.sign{background:linear-gradient(180deg,#cfa064,#a87a43)}
+nav button{background:linear-gradient(180deg,#6d4f33,#4a3422)}
+nav button.on{background:linear-gradient(180deg,#c29553,#8d6532)}
