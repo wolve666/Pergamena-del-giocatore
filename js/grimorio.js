@@ -1,6 +1,6 @@
-/* Copiato dal Grimorio del Master v1.4.5 con strumenti/aggiorna-base.py: non modificare a mano. */
+/* Copiato dal Grimorio del Master v1.4.6 con strumenti/aggiorna-base.py: non modificare a mano. */
 const KEY='pergamena-giocatore-v1';
-const APP_VERSION=PERGAMENA_VERSIONE,GRIMORIO_VERSIONE='1.4.5';
+const APP_VERSION=PERGAMENA_VERSIONE,GRIMORIO_VERSIONE='1.4.6';
 const CONDS=['Accecato','Affascinato','Spaventato','Afferrato','Avvelenato','Prono','Stordito','Paralizzato','Invisibile','Concentrato'];
 let S={round:1,turn:0,th:'',cs:[],pcs:[],lib:[],notes:[],cur:null};
 try{const x=localStorage.getItem(KEY);if(x)S=Object.assign(S,JSON.parse(x))}catch(e){}
