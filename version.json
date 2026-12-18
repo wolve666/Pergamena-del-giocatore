@@ -1,1 +1,1 @@
-{ "version": "0.2.4", "guscio": 2, "novita": "Barra in basso sistemata: i 6 tasti stanno sempre nello schermo, anche con i caratteri grandi." }
+{ "version": "0.2.5", "guscio": 2, "novita": "Viaggio tra mappe: se il tuo personaggio prende una scala, una porta o un portale vedi la nuova mappa. Gruppo diviso: si muove un gruppo alla volta, con il tasto «Passa al gruppo dopo»." }
