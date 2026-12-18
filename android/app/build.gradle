@@ -50,12 +50,28 @@ android {
 }
 
 // Copia l'app web (la stessa di GitHub Pages) dentro l'APK, in assets/www.
-def copiaWeb = tasks.register('copiaWeb', Copy) {
+def copiaWeb = tasks.register('copiaWeb', Sync) {
     from(rootProject.file('..')) {
         include 'index.html', 'manifest.json', 'version.json'
         include 'css/**', 'js/**', 'img/**', 'fonts/**'
     }
     into layout.buildDirectory.dir('web/www')
+    // Elenco dei file con la loro impronta git ("blob <n>\0" + contenuto, SHA-1): è lo stesso numero che
+    // GitHub dà a ogni file, così l'app sa quali file sono cambiati e scarica solo quelli (js/aggiorna.js).
+    doLast {
+        def radice = layout.buildDirectory.dir('web/www').get().asFile
+        def file = new TreeMap()
+        radice.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            def rel = radice.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+            if (rel == 'elenco.json') return
+            def b = f.bytes
+            def md = java.security.MessageDigest.getInstance('SHA-1')
+            md.update(("blob " + b.length + "\u0000").getBytes('UTF-8'))
+            md.update(b)
+            file[rel] = md.digest().encodeHex().toString()
+        }
+        new File(radice, 'elenco.json').text = groovy.json.JsonOutput.toJson([versione: versione, file: file])
+    }
 }
 tasks.named('preBuild') { dependsOn copiaWeb }
 

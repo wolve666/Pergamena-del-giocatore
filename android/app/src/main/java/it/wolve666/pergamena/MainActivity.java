@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -29,7 +30,9 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -42,6 +45,16 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends ComponentActivity {
 
     private static final String INDIRIZZO = "https://appassets.androidplatform.net/assets/www/index.html";
+    /**
+     * Livello della parte Android. Gli aggiornamenti scaricati dentro l'app (solo file web) valgono finché
+     * version.json non chiede un "guscio" più alto: allora serve un APK nuovo. Alzalo quando cambi questo file
+     * o qualcosa che la pagina chiede a PergamenaAndroid.
+     */
+    private static final int GUSCIO = 2;
+
+    /** File web scaricati dagli aggiornamenti: hanno la precedenza su quelli dentro l'APK. */
+    private File cartellaWeb;
+    private File cartellaNuova;
 
     private WebView web;
     private ValueCallback<Uri[]> sceltaFile;
@@ -74,8 +87,15 @@ public class MainActivity extends ComponentActivity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
 
+        cartellaWeb = new File(getFilesDir(), "web");
+        cartellaNuova = new File(getFilesDir(), "web-nuovo");
+        pulisciAggiornamenti();
+        final WebViewAssetLoader.AssetsPathHandler dallApk = new WebViewAssetLoader.AssetsPathHandler(this);
         final WebViewAssetLoader caricatore = new WebViewAssetLoader.Builder()
-                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .addPathHandler("/assets/", percorso -> {
+                    WebResourceResponse r = daAggiornamento(percorso);
+                    return r != null ? r : dallApk.handle(percorso);
+                })
                 .build();
 
         web.setWebViewClient(new WebViewClient() {
@@ -167,6 +187,122 @@ public class MainActivity extends ComponentActivity {
         }
     }
 
+    /** Un file www/... scaricato da un aggiornamento, se c'è. */
+    private WebResourceResponse daAggiornamento(String percorso) {
+        if (!percorso.startsWith("www/")) return null;
+        try {
+            File f = new File(cartellaWeb, percorso.substring(4));
+            if (!f.isFile() || !dentro(cartellaWeb, f)) return null;
+            return new WebResourceResponse(tipo(percorso), null, new FileInputStream(f));
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static boolean dentro(File cartella, File f) throws IOException {
+        return f.getCanonicalPath().startsWith(cartella.getCanonicalPath() + File.separator);
+    }
+
+    private static String tipo(String p) {
+        String e = p.substring(p.lastIndexOf('.') + 1).toLowerCase();
+        switch (e) {
+            case "html": return "text/html";
+            case "js": return "text/javascript";
+            case "css": return "text/css";
+            case "json": return "application/json";
+            case "png": return "image/png";
+            case "jpg": case "jpeg": return "image/jpeg";
+            case "webp": return "image/webp";
+            case "svg": return "image/svg+xml";
+            case "gif": return "image/gif";
+            case "woff2": return "font/woff2";
+            case "woff": return "font/woff";
+            case "ttf": return "font/ttf";
+            case "txt": return "text/plain";
+            default: return "application/octet-stream";
+        }
+    }
+
+    /**
+     * Se l'APK installato è uguale o più nuovo degli aggiornamenti scaricati, questi non servono più:
+     * si cancellano e si torna ai file dell'APK. Toglie anche un aggiornamento lasciato a metà.
+     */
+    private void pulisciAggiornamenti() {
+        cancella(cartellaNuova);
+        if (!cartellaWeb.exists()) return;
+        String apk = versioneDi(leggiAsset("www/version.json"));
+        String scaricata = versioneDi(leggiFileTesto(new File(cartellaWeb, "version.json")));
+        if (scaricata == null || !piuNuova(apk, scaricata)) cancella(cartellaWeb);
+    }
+
+    private static String versioneDi(String json) {
+        try { return json == null ? null : new JSONObject(json).optString("version", null); } catch (Exception e) { return null; }
+    }
+
+    private static boolean piuNuova(String a, String b) {
+        if (a == null) return true;
+        String[] x = a.split("\\."), y = b.split("\\.");
+        for (int i = 0; i < 3; i++) {
+            int p = i < x.length ? numero(x[i]) : 0, q = i < y.length ? numero(y[i]) : 0;
+            if (p != q) return q > p;
+        }
+        return false;
+    }
+
+    private static int numero(String s) {
+        try { return Integer.parseInt(s.trim()); } catch (Exception e) { return 0; }
+    }
+
+    private String leggiAsset(String nome) {
+        try (InputStream in = getAssets().open(nome)) {
+            return leggiTutto(in);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String leggiFileTesto(File f) {
+        if (!f.isFile()) return null;
+        try (InputStream in = new FileInputStream(f)) {
+            return leggiTutto(in);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String leggiTutto(InputStream in) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+        return b.toString("UTF-8");
+    }
+
+    private static void cancella(File f) {
+        if (f == null || !f.exists()) return;
+        File[] figli = f.listFiles();
+        if (figli != null) for (File c : figli) cancella(c);
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
+    }
+
+    /** Sposta i file da una cartella all'altra, sostituendo quelli che ci sono già. */
+    private static boolean sposta(File da, File a) {
+        File[] figli = da.listFiles();
+        if (figli == null) return true;
+        for (File c : figli) {
+            File dest = new File(a, c.getName());
+            if (c.isDirectory()) {
+                if (!dest.isDirectory()) { cancella(dest); if (!dest.mkdirs()) return false; }
+                if (!sposta(c, dest)) return false;
+            } else {
+                cancella(dest);
+                if (!c.renameTo(dest)) return false;
+            }
+        }
+        return true;
+    }
+
     private void consegna() {
         if (!paginaPronta || inArrivo == null) return;
         String t = inArrivo;
@@ -246,6 +382,61 @@ public class MainActivity extends ComponentActivity {
             try {
                 startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)));
             } catch (Exception ignorata) {
+            }
+        }
+
+        /* ---- Aggiornamenti dentro l'app (js/aggiorna.js) ---- */
+
+        @JavascriptInterface
+        public int guscio() {
+            return GUSCIO;
+        }
+
+        /** Elenco dei file web installati con la loro impronta git: quello dell'ultimo aggiornamento, o quello dell'APK. */
+        @JavascriptInterface
+        public String elencoInstallato() {
+            String s = leggiFileTesto(new File(cartellaWeb, "elenco.json"));
+            if (s == null) s = leggiAsset("www/elenco.json");
+            return s == null ? "" : s;
+        }
+
+        @JavascriptInterface
+        public boolean salvaInizio() {
+            cancella(cartellaNuova);
+            return cartellaNuova.mkdirs();
+        }
+
+        /** Un file dell'aggiornamento (contenuto in base64), messo da parte finché non arrivano tutti. */
+        @JavascriptInterface
+        public boolean salvaFile(String percorso, String base64) {
+            try {
+                File f = new File(cartellaNuova, percorso);
+                if (!dentro(cartellaNuova, f)) return false;
+                File su = f.getParentFile();
+                if (su != null && !su.isDirectory() && !su.mkdirs()) return false;
+                try (FileOutputStream o = new FileOutputStream(f)) {
+                    o.write(Base64.decode(base64, Base64.DEFAULT));
+                }
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        /** Tutti i file sono arrivati: li applica insieme al nuovo elenco. Al prossimo caricamento la pagina è nuova. */
+        @JavascriptInterface
+        public boolean salvaFine(String elenco) {
+            try {
+                try (FileOutputStream o = new FileOutputStream(new File(cartellaNuova, "elenco.json"))) {
+                    o.write(elenco.getBytes(StandardCharsets.UTF_8));
+                }
+                if (!cartellaWeb.isDirectory() && !cartellaWeb.mkdirs()) return false;
+                boolean ok = sposta(cartellaNuova, cartellaWeb);
+                cancella(cartellaNuova);
+                if (!ok) cancella(cartellaWeb); // a metà: meglio tornare ai file dell'APK
+                return ok;
+            } catch (Exception e) {
+                return false;
             }
         }
 
