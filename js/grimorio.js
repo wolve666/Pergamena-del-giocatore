@@ -1,6 +1,6 @@
-/* Copiato dal Grimorio del Master v1.4.1 con strumenti/aggiorna-base.py: non modificare a mano. */
+/* Copiato dal Grimorio del Master v1.4.5 con strumenti/aggiorna-base.py: non modificare a mano. */
 const KEY='pergamena-giocatore-v1';
-const APP_VERSION=PERGAMENA_VERSIONE,GRIMORIO_VERSIONE='1.4.1';
+const APP_VERSION=PERGAMENA_VERSIONE,GRIMORIO_VERSIONE='1.4.5';
 const CONDS=['Accecato','Affascinato','Spaventato','Afferrato','Avvelenato','Prono','Stordito','Paralizzato','Invisibile','Concentrato'];
 let S={round:1,turn:0,th:'',cs:[],pcs:[],lib:[],notes:[],cur:null};
 try{const x=localStorage.getItem(KEY);if(x)S=Object.assign(S,JSON.parse(x))}catch(e){}
@@ -2435,13 +2435,15 @@ if(q==='i'){n=0;c.msg=`Immune (${t.toLowerCase()}): ${a} → 0 danni`}else if(q=
 c.mk=q}}
 c.hp=Math.max(0,Math.min(c.max,c.hp+s*n));if(s<0&&n>0&&c.conc){if(c.hp<=0)FXMSG=fxEnd(c);else c.cq={dc:Math.max(10,Math.floor(n/2)),n:c.conc.n}}save();r()}
 function cond(id,k){const c=S.cs.find(x=>x.id===id);c.msg='';c.mk='';if(c.mon&&!c.c.includes(k)){dfx(c.mon);if(c.mon.cim.includes(k)){c.msg=`Immune a ${k.toLowerCase()}: condizione non applicata`;c.mk='i';save();r();return}}c.c=c.c.includes(k)?c.c.filter(z=>z!==k):c.c.concat(k);if(c.c.includes(k)&&c.conc&&STOPC.includes(k))FXMSG=fxEnd(c);save();r()}
-function vCombat(){S.pcs.forEach(fix);
-const cards=S.cs.map((c,ix)=>{if(c.i==null)return'';const p=Math.max(0,Math.min(100,c.hp/c.max*100));const col=p>50?'var(--green)':p>25?'var(--gold)':'var(--red)';
+/* scheda di un combattente: la usa anche la Pergamena (stessa scheda sotto la mappa del giocatore) */
+function cardC(c,ix){if(c.i==null)return'';const p=Math.max(0,Math.min(100,c.hp/c.max*100));const col=p>50?'var(--green)':p>25?'var(--gold)':'var(--red)';
 return `<article class="card ${c.k} ${ix===S.turn?'act':''} ${c.hp<=0?'dead':''}">
 <div class="top"><input class="init" type="number" inputmode="numeric" value="${c.i}" title="Iniziativa (tocca per cambiare)" aria-label="Iniziativa di ${esc(c.n)}" onchange="setInit('${c.id}',this.value)"><div class="nm"><b>${esc(c.n)}</b><small>${c.k==='pc'?'Giocatore':'Mostro o PNG'}, CA ${c.ac}</small></div><button class="x" onclick="delC('${c.id}')" aria-label="Rimuovi ${esc(c.n)}">✕</button></div>
 <div class="bar"><i style="width:${p}%;background:${col}"></i></div>
-<div class="hpr"><b>${c.hp}</b><span>/ ${c.max} PF</span><input type="number" id="a-${c.id}" value="1" min="1" aria-label="Quantità"><button class="dmg" onclick="hp('${c.id}',-1)">Danno</button><button class="heal" onclick="hp('${c.id}',1)">Cura</button></div>${dtrow(c)}${fxBlock(c)}
-${mstat(c)}${pips(c)}${remind(c,ix===S.turn)}${mEditor(c)}<details><summary>${c.c.length?esc(c.c.join(', ')):'Condizioni'}</summary><div class="conds">${CONDS.concat(c.c.filter(k=>!CONDS.includes(k))).map(k=>`<button class="chip ${c.c.includes(k)?'on':''} ${c.mon&&(c.mon.cim||[]).includes(k)?'imm':''}" ${c.mon&&(c.mon.cim||[]).includes(k)?'title="Immune"':''} onclick="cond('${c.id}','${k}')">${k}</button>`).join('')}</div></details></article>`});if(S.map&&S.map.open&&S.turn<cards.length&&cards[S.turn])cards.unshift(cards.splice(S.turn,1)[0]);const cardsH=cards.join('');
+<div class="hpr"><b>${c.hp}</b><span>/ ${c.max} PF</span><input type="number" id="a-${c.id}" value="1" min="1" aria-label="Quantità"><button class="dmg" onclick="hp('${c.id}',-1)">Danno</button><button class="heal" onclick="hp('${c.id}',1)">Cura</button></div>${dtrow(c)}${atkBlock(c)}${fxBlock(c)}
+${mstat(c)}${pips(c)}${remind(c,ix===S.turn)}${mEditor(c)}<details><summary>${c.c.length?esc(c.c.join(', ')):'Condizioni'}</summary><div class="conds">${CONDS.concat(c.c.filter(k=>!CONDS.includes(k))).map(k=>`<button class="chip ${c.c.includes(k)?'on':''} ${c.mon&&(c.mon.cim||[]).includes(k)?'imm':''}" ${c.mon&&(c.mon.cim||[]).includes(k)?'title="Immune"':''} onclick="cond('${c.id}','${k}')">${k}</button>`).join('')}</div></details></article>`}
+function vCombat(){S.pcs.forEach(fix);
+const cards=S.cs.map((c,ix)=>cardC(c,ix));if(S.map&&S.map.open&&S.turn<cards.length&&cards[S.turn])cards.unshift(cards.splice(S.turn,1)[0]);const cardsH=cards.join('');
 return `<div class="bar2 stick"><div class="round">Round <span>${S.round}</span></div></div><button class="pri nxtfix" onclick="nxt()">Turno successivo ▶</button><div class="bar2"><button onclick="deployParty()">Schiera il party</button><button onclick="rest(0)">Riposo breve</button><button onclick="rest(1)">Riposo lungo</button><button onclick="endFight()" title="Rimuove i mostri e riparte dal round 1">Fine scontro</button></div>${rmsg()}${fxm()}
 ${vMap()}${castPanel()}${ipanel()}${cardsH||'<div class="empty">Nessun combattente. Schiera il party, aggiungi i giocatori qui sotto oppure schiera i mostri dalla Ricerca: poi inserisci i tiri di iniziativa.</div>'}
 <h2>Aggiungi combattente</h2>
@@ -2557,7 +2559,7 @@ const M=k=>Math.floor(((+R.st[k]||10)-10)/2),A=E.find(x=>x.e.g==='a'),S=E.find(x
 R.hasAc=!!(A||S||bo||br);let ac=10+M('DES');
 if(A){const a=A.o,d=a.c==='L'?M('DES'):a.c==='M'?Math.min(M('DES'),2):0;ac=a.base+(+A.e.b||0)+d;if(a.str&&(+R.st.FOR||10)<a.str)R.notes.push('FOR insufficiente per '+a.n+': velocità -3 m');if(a.dis)R.notes.push(a.n+': svantaggio alle prove di Furtività')}
 if(S)ac+=2+(+S.e.b||0);R.ac=ac+bo+br;
-E.forEach(({e,o})=>{const w=o.w?WP.find(z=>z.n===o.w):e.g==='w'?o:null;if(!w)return;const b=(+e.b||0)+(o.b||0),k=w.r?'DES':w.f&&M('DES')>M('FOR')?'DES':'FOR',m=M(k)+b;R.atk.push({n:o.n+(b?' +'+b:''),hit:pb+M(k)+b,d:w.d,m,x:o.x||'',t:w.t,v:w.v})});return R}
+E.forEach(({e,o})=>{const w=o.w?WP.find(z=>z.n===o.w):e.g==='w'?o:null;if(!w)return;const b=(+e.b||0)+(o.b||0),k=w.r?'DES':w.f&&M('DES')>M('FOR')?'DES':'FOR',m=M(k)+b;R.atk.push({n:o.n+(b?' +'+b:''),hit:pb+M(k)+b,d:w.d,m,x:o.x||'',t:w.t,v:w.v,eid:e.id,bd:+e.bd||0,inc:e.inc||''})});return R}
 const FULL='2|3|42|43|432|433|4331|4332|43321|43332|433321|433321|4333211|4333211|43332111|43332111|433321111|433331111|433332111|433332211'.split('|'),HALF=['','','2','3','3','42','42','43','43','432','432','433','433','4331','4331','4332','4332','43331','43331','43332','43332'];
 const CL={
 Barbaro:{d:'d12',sv:'FOR,COS',k:'',p:'Armature leggere e medie, scudi. Armi semplici e da guerra. 2 abilità tra Addestrare Animali, Atletica, Intimidire, Natura, Percezione, Sopravvivenza.',f:`1|Ira: vantaggio a FOR, bonus ai danni, resistenza a contundente, perforante e tagliente
@@ -3222,11 +3224,26 @@ function eqT(id,e,c){const p=P_(id);p.eq.find(z=>z.id===e).on=c?1:0;eqSync(p);OP
 function eqD(id,e){const p=P_(id);p.eq=p.eq.filter(z=>z.id!==e);eqSync(p);OPEN=id;save();r()}
 function eqd(o,e){return e.g==='w'?o.d+' '+o.t:e.g==='a'?'CA '+(o.base+(+e.b||0))+(o.str?', FOR '+o.str:'')+(o.dis?', svantaggio Furtività':''):e.g==='s'?'CA +'+(2+(+e.b||0)):o.t}
 function rl(s){const m=String(s).match(/(\d+)d(\d+)/);if(!m)return{t:+s||0,s:String(+s||0)};const a=[];for(let i=0;i<+m[1];i++)a.push(1+Math.floor(Math.random()*+m[2]));return{t:a.reduce((x,y)=>x+y,0),s:'['+a.join('+')+']'}}
-function atkR(id,i,k){const a=eqc(P_(id)).atk[i],o=$('ar-'+id+'-'+i),sg=n=>(n>=0?'+':'')+n,dbl=s=>s.replace(/(\d+)d/,(_,n)=>2*n+'d');let h;
+function atkR(id,i,k,pre){const a=eqc(P_(id)).atk[i],o=$((pre||'ar-')+id+'-'+i),sg=n=>(n>=0?'+':'')+n,dbl=s=>s.replace(/(\d+)d/,(_,n)=>2*n+'d');let h;
 if(k==='h'){const d=1+Math.floor(Math.random()*20);h=`Colpire: d20 ${d} ${sg(a.hit)} = <b>${d+a.hit}</b>${d===20?' (20 naturale, critico)':d===1?' (1 naturale, fallimento)':''}`}
-else{const c=k==='c',q=rl(c?dbl(a.d):a.d);let t=q.t+a.m,s=q.s+(a.m?sg(a.m):''),ex='';if(a.x){const z=rl(c?dbl(a.x):a.x);t+=z.t;s+=' + '+z.s;ex=` (extra: ${esc(a.x)})`}h=`${c?'Danni critici':'Danni'}: ${s} = <b>${t}</b> ${a.t}${ex}`}
+else{const c=k==='c',q=rl(c?dbl(a.d):a.d);let t=q.t+a.m+(a.bd||0),s=q.s+(a.m?sg(a.m):'')+(a.bd?sg(a.bd)+' bonus':''),ex='';if(a.x){const z=rl(c?dbl(a.x):a.x);t+=z.t;s+=' + '+z.s;ex=` (extra: ${esc(a.x)})`}const di=String(a.inc||'').match(/\d*d\d+(?:\s*[+-]\s*\d+)?/);if(di){const z=rl(c?dbl(di[0].replace(/\s/g,'')):di[0].replace(/\s/g,''));t+=z.t;s+=' + '+z.s;ex+=` (incantamento: ${esc(a.inc)})`}h=`${c?'Danni critici':'Danni'}: ${s} = <b>${t}</b> ${a.t}${ex}`}
 o.innerHTML=h}
 function eqAtk(p){const sg=n=>(n>=0?'+':'')+n;return eqc(p).atk.map((a,i)=>`<div class="abl"><div class="row"><b style="flex:1;min-width:0">${esc(a.n)}</b><button onclick="atkR('${p.id}',${i},'h')">Colpire ${sg(a.hit)}</button><button onclick="atkR('${p.id}',${i},'d')">Danni</button><button onclick="atkR('${p.id}',${i},'c')">Critico</button></div><div class="sub">${esc(a.d)}${a.m?sg(a.m):''}${a.x?' + '+esc(a.x):''} ${a.t}${a.v?' (a due mani '+a.v+')':''}</div><div class="sub" id="ar-${p.id}-${i}"></div></div>`).join('')}
+/* Attacchi nella scheda Scontro: armi equipaggiate (danno dal tipo d'arma, bonus ai danni, incantamento sull'arma)
+   e altri danni (oggetti, abilità, incantesimi bonus). Per i personaggi che giocano dal telefono i campi li cambia
+   il giocatore nella Pergamena: qui si vedono e si tirano. */
+function atkSet(pid,eid,k,v){const p=P_(pid),e=p&&(p.eq||[]).find(z=>z.id===eid);if(!e)return;if(k==='bd')e.bd=Math.floor(+v||0);else e.inc=String(v||'').slice(0,60);save();r()}
+function xdA(pid){const p=P_(pid);if(!p)return;const n=$('xdn-'+pid),d=$('xdd-'+pid);if(!n||!n.value.trim()){if(n)n.focus();return}(p.xd=p.xd||[]).push({id:uid(),n:n.value.trim().slice(0,60),d:(d&&d.value.trim()||'').slice(0,40)});save();r()}
+function xdD(pid,id){const p=P_(pid);p.xd=(p.xd||[]).filter(x=>x.id!==id);save();r()}
+function xdR(pid,id,crit){const p=P_(pid),x=(p.xd||[]).find(z=>z.id===id),o=$('xr-'+pid+'-'+id);if(!x||!o)return;const m=String(x.d).match(/\d*d\d+(?:\s*[+-]\s*\d+)?/);if(!m){o.innerHTML=esc(x.n)+': '+esc(x.d||'nessun dado');return}let e=m[0].replace(/\s/g,'');if(crit)e=e.replace(/(\d*)d/,(_,n)=>2*(+n||1)+'d');const q=rl(e);o.innerHTML=`${crit?'Critico':'Danni'} ${esc(x.n)}: ${q.s} = <b>${q.t}</b>${String(x.d).replace(m[0],'').trim()?' '+esc(String(x.d).replace(m[0],'').trim()):''}`}
+function atkBlock(c){if(!c.pid)return'';const p=P_(c.pid);if(!p)return'';const sg=n=>(n>=0?'+':'')+n,L=eqc(p).atk,X=p.xd||[],ro=p.tel?'disabled':'';
+const righe=L.map((a,i)=>`<div class="atkr"><div class="row"><b style="flex:1;min-width:0">${esc(a.n)}</b><button onclick="atkR('${p.id}',${i},'h','cr-')">Colpire ${sg(a.hit)}</button><button onclick="atkR('${p.id}',${i},'d','cr-')">Danni</button><button onclick="atkR('${p.id}',${i},'c','cr-')">Critico</button></div>
+<div class="sub">${esc(a.d)}${a.m?sg(a.m):''}${a.bd?sg(a.bd):''}${a.x?' + '+esc(a.x):''}${a.inc?' + '+esc(a.inc):''} ${a.t}${a.v?' (a due mani '+a.v+')':''}</div>
+<div class="row atkx"><label>Bonus danni<input type="number" inputmode="numeric" value="${a.bd||0}" ${ro} onchange="atkSet('${p.id}','${a.eid}','bd',this.value)"></label><label class="w2">Incantamento<input value="${esc(a.inc||'')}" placeholder="es. 1d6 fuoco" ${ro} onchange="atkSet('${p.id}','${a.eid}','inc',this.value)"></label></div>
+<div class="sub" id="cr-${p.id}-${i}"></div></div>`).join('');
+const altri=X.map(x=>`<div class="atkr"><div class="row"><b style="flex:1;min-width:0">${esc(x.n)}</b><span class="sub">${esc(x.d)}</span><button onclick="xdR('${p.id}','${x.id}')">Danni</button><button onclick="xdR('${p.id}','${x.id}',1)">Critico</button>${p.tel?'':`<button class="x" onclick="xdD('${p.id}','${x.id}')" aria-label="Togli ${esc(x.n)}">✕</button>`}</div><div class="sub" id="xr-${p.id}-${x.id}"></div></div>`).join('');
+return `<div class="atkb"><div class="atkh">⚔ Attacchi</div>${righe||'<div class="sub">Nessuna arma equipaggiata: aggiungila nella scheda, Equipaggiamento.</div>'}
+<div class="atkh2">Altri danni: oggetti, abilità, incantesimi bonus</div>${altri}${p.tel?'':`<div class="row atkx"><input id="xdn-${p.id}" placeholder="Nome, es. Bacchetta dei dardi"><input id="xdd-${p.id}" placeholder="Dadi, es. 3d4+3 forza"><button onclick="xdA('${p.id}')">Aggiungi</button></div>`}</div>`}
 function veq(p){const E=eqc(p),id=p.id,g=(t,l,L)=>`<optgroup label="${t}">${L.map((o,i)=>`<option value="${l}:${i}">${o.n}</option>`).join('')}</optgroup>`;
 return `<h2>Equipaggiamento</h2><div class="sub">Armi, armature, scudo e oggetti magici: i bonus si applicano da soli quando l’oggetto è spuntato.</div><div class="row" style="margin:8px 0"><select id="eqs-${id}" style="flex:1;min-width:0">${g('Armi','w',WP)}${g('Armature','a',AR)}${g('Scudo','s',SC)}${g('Oggetti magici','m',MAG)}</select><select id="eqb-${id}" aria-label="Bonus magico di armi, armature e scudi">${[0,1,2,3].map(n=>`<option value="${n}">+${n}</option>`).join('')}</select><button onclick="eqA('${id}')">Aggiungi</button></div>
 ${p.eq.map(e=>{const o=eqo(e);return `<div class="abl"><div class="row"><label class="row" style="flex:1;min-width:0"><input type="checkbox" ${e.on?'checked':''} onchange="eqT('${id}','${e.id}',this.checked)" style="width:auto"><b>${esc(o.n)}${e.b?' +'+e.b:''}</b></label><button class="x" onclick="eqD('${id}','${e.id}')" aria-label="Rimuovi">✕</button></div><div class="sub">${esc(eqd(o,e))}</div></div>`}).join('')}
