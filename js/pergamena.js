@@ -145,17 +145,20 @@ function modoD(m) { MODE = m; r(); }
 function pfMod(segno) {
   const p = curPg(), e = $('pfq'), v = Math.max(0, Math.floor(+(e && e.value) || 0));
   if (!p || !v) { if (e) e.focus(); return; }
+  GMSG = applicaPf(p, segno, v);
+  save(); r();
+}
+// danni (segno < 0: prima i PF temporanei) o cure; restituisce il messaggio da mostrare
+function applicaPf(p, segno, v) {
   const st = p.stato, x = p.x;
   if (segno < 0) {
     let resto = v;
     if (x.th > 0) { const t = Math.min(x.th, resto); x.th -= t; resto -= t; }
     const prima = st.pf; st.pf = Math.max(0, st.pf - resto);
-    GMSG = `Subiti ${v} danni.` + (st.conc ? ` Concentrazione su ${st.conc}: TS COS CD ${Math.max(10, Math.floor(v / 2))}.` : '') + (st.pf === 0 && prima > 0 ? ' Sei a 0 PF: tiri contro morte.' : '');
-  } else {
-    if (st.pf === 0) { x.ok = 0; x.ko = 0; }
-    st.pf = Math.min(+p.hp || 0, st.pf + v); GMSG = `Curati ${v} PF.`;
+    return `Subiti ${v} danni.` + (st.conc ? ` Concentrazione su ${st.conc}: TS COS CD ${Math.max(10, Math.floor(v / 2))}.` : '') + (st.pf === 0 && prima > 0 ? ' Sei a 0 PF: tiri contro morte.' : '');
   }
-  save(); r();
+  if (st.pf === 0) { x.ok = 0; x.ko = 0; }
+  st.pf = Math.min(+p.hp || 0, st.pf + v); return `Curati ${v} PF.`;
 }
 function pfTemp(v) { const p = curPg(); p.x.th = Math.max(0, Math.floor(+v || 0)); save(); r(); }
 function condT(k) { const p = curPg(), c = p.stato.cond, i = c.indexOf(k); if (i < 0) c.push(k); else c.splice(i, 1); save(); r(); }
@@ -208,9 +211,8 @@ function abTiri(a) {
   if (dmg) b.push(`<button onclick="tiroDadi('a${a.id}','${dmg[0].replace(/\s/g, '')}','${esc(a.n).replace(/'/g, '')}')">${esc(dmg[0].replace(/\s/g, ''))}</button>`);
   return b.join('');
 }
-function vGioco() {
-  const p = curPg();
-  if (!p) return `<h2>Gioco</h2>${nessunPg()}`;
+// pezzi della scheda di gioco: servono alla scheda Gioco e, in combattimento, sotto la mappa del Tavolo
+function partiGioco(p) {
   const st = p.stato, x = p.x, E = eqc(p), pb = pbOf(p), M = k => Math.floor(((+E.st[k] || 10) - 10) / 2);
   const hp = +p.hp || 1, perc = Math.max(0, Math.min(100, st.pf / hp * 100));
   const fascia = st.pf === 0 ? 'ko' : perc <= 25 ? 'grave' : perc <= 50 ? 'ferito' : '';
@@ -219,29 +221,37 @@ function vGioco() {
   const attivi = st.cond.map(k => `<div class="sub"><b>${esc(k)}</b> ${esc(CONDFX[k] || '')}</div>`).join('');
   const spl = sps(p).filter(s => s.n).slice().sort((a, b) => a.l - b.l);
   const tipi = TIPI.map(t => { const L = p.ab.filter(a => a.t === t && (a.n || a.x)); return L.length ? `<h3 class="mh">${t}</h3>${L.map(a => `<div class="abl"><div class="row"><b style="flex:1;min-width:0">${esc(a.n)}</b>${abTiri(a)}</div>${a.x ? `<div class="sub">${esc(a.x)}</div>` : ''}<div class="sub" id="gr-a${a.id}">${GROLL['a' + a.id] || ''}</div></div>`).join('')}` : ''; }).join('');
-  return `<div class="bar2"><h2 style="margin:0;margin-right:auto">${esc(p.n)}</h2><button onclick="scaffale()">Personaggi</button></div>
-  ${GMSG ? `<div class="dmsg i">${esc(GMSG)}</div>` : ''}
-  <article class="card pc pgpf ${fascia}">
+  return {
+    pf: `<article class="card pc pgpf ${fascia}">
     <div class="pfrow"><div class="pfbig"><small>Punti ferita</small><b>${st.pf}</b><span>/ ${hp}${x.th ? ` <i>+${x.th} temp.</i>` : ''}</span></div>
     <div class="pfstat"><span>CA <b>${E.hasAc ? E.ac : p.ac}</b></span><span>Velocità <b>${p.sp} m</b></span><span>Perc. passiva <b>${p.pp}</b></span></div></div>
     <div class="pfbar"><i style="width:${perc}%"></i></div>
     <div class="row pfmod"><button class="dmg" onclick="pfMod(-1)">− Danno</button><input id="pfq" type="number" inputmode="numeric" min="0" placeholder="0" aria-label="Quantità di PF"><button class="pri" onclick="pfMod(1)">+ Cura</button></div>
     <div class="row pfmod2"><label>PF temporanei<input type="number" min="0" value="${x.th || 0}" onchange="pfTemp(this.value)"></label><label class="chk"><input type="checkbox" ${x.insp ? 'checked' : ''} onchange="px('${p.id}','insp',this.checked?1:0)">Ispirazione</label></div>
     ${st.pf === 0 ? `<div class="pfmorte"><div class="pr"><span>Successi</span>${ck('ok', 'Successo')}</div><div class="pr"><span>Fallimenti</span>${ck('ko', 'Fallimento')}</div><button class="pri" onclick="tiroMorte()">Tiro contro morte</button></div>` : ''}
-  </article>
-  <article class="card"><div class="row"><b style="flex:1">Tiri</b>${[['n', 'Normale'], ['v', 'Vantaggio'], ['s', 'Svantaggio']].map(([k, l]) => `<button class="chip ${MODE === k ? 'on' : ''}" onclick="modoD('${k}')">${l}</button>`).join('')}</div>
+  </article>`,
+    tiri: `<article class="card"><div class="row"><b style="flex:1">Tiri</b>${[['n', 'Normale'], ['v', 'Vantaggio'], ['s', 'Svantaggio']].map(([k, l]) => `<button class="chip ${MODE === k ? 'on' : ''}" onclick="modoD('${k}')">${l}</button>`).join('')}</div>
     <div class="row" style="margin-top:8px"><button onclick="tiro20('ini',${+p.ib || 0},'Iniziativa')">Iniziativa ${sgn(+p.ib || 0)}</button></div>
     <div class="sub" style="margin-top:6px">Tiri salvezza</div><div class="pgts">${AB.map(k => { const b = M(k) + (x.sv[k] ? pb : 0) + E.svb; return `<button onclick="tiro20('ini',${b},'TS ${k}')">${k} <b>${sgn(b)}</b></button>`; }).join('')}</div>
     <div class="sub" id="gr-ini">${GROLL.ini || ''}</div>
     <details><summary>Prove di abilità</summary><div class="pgts">${SK.map(([n, k]) => { const b = M(k) + (x.sk[n] || 0) * pb + E.skb; return `<button onclick="tiro20('ini',${b},'${n}')">${n} <b>${sgn(b)}</b></button>`; }).join('')}</div></details>
-  </article>
-  <article class="card"><b>Condizioni</b>${st.conc ? `<div class="dmsg r">Concentrazione: ${esc(st.conc)} <button onclick="concFine()">Termina</button></div>` : ''}
-    <div class="conds">${conds.map(k => `<button class="chip ${st.cond.includes(k) ? 'on' : ''}" onclick="condT('${k}')">${esc(k)}</button>`).join('')}</div>${attivi}</article>
-  ${E.atk.length ? `<h2>Attacchi</h2>${eqAtk(p)}` : ''}
+  </article>`,
+    cond: `<article class="card"><b>Condizioni</b>${st.conc ? `<div class="dmsg r">Concentrazione: ${esc(st.conc)} <button onclick="concFine()">Termina</button></div>` : ''}
+    <div class="conds">${conds.map(k => `<button class="chip ${st.cond.includes(k) ? 'on' : ''}" onclick="condT('${k}')">${esc(k)}</button>`).join('')}</div>${attivi}</article>`,
+    resto: `${E.atk.length ? `<h2>Attacchi</h2>${eqAtk(p)}` : ''}
   ${pips({ pid: p.id }) ? `<h2>Slot e risorse</h2><article class="card">${pips({ pid: p.id })}</article>` : ''}
   ${spl.length ? `<h2>Incantesimi</h2><div id="cd-${p.id}">${cdl(p)}</div>${spl.map(s => `<div class="abl"><div class="row"><b style="flex:1;min-width:0">${esc(s.n)}</b><small class="sub">${s.l ? s.l + '° liv.' : 'Trucchetto'}${s.k ? ' ◎' : ''}</small>${s.dm && /\d*d\d+/.test(s.dm) ? `<button onclick="tiroDadi('s${s.id}','${(s.dm.match(/\d*d\d+(?:\s*[+-]\s*\d+)?/) || [''])[0].replace(/\s/g, '')}','${esc(s.n).replace(/'/g, '')}')">${esc((s.dm.match(/\d*d\d+(?:\s*[+-]\s*\d+)?/) || [''])[0])}</button>` : ''}<button class="pri" onclick="lancia('${s.id}')">Lancia</button></div>${s.a || s.r ? `<div class="sub">${esc([s.a, s.r, s.du].filter(Boolean).join(' · '))}</div>` : ''}<div class="sub" id="gr-s${s.id}">${GROLL['s' + s.id] || ''}</div></div>`).join('')}` : ''}
-  ${tipi ? `<h2>Abilità e azioni</h2>${tipi}` : ''}
-  <h2>Riposo</h2><div class="row"><button onclick="riposo(0)">Riposo breve</button><button onclick="riposo(1)">Riposo lungo</button><button onclick="dadoVita()">Dado vita (${Math.max(0, (+p.lv || 1) - x.hdu)} rimasti)</button></div>`;
+  ${tipi ? `<h2>Abilità e azioni</h2>${tipi}` : ''}`,
+    riposo: `<h2>Riposo</h2><div class="row"><button onclick="riposo(0)">Riposo breve</button><button onclick="riposo(1)">Riposo lungo</button><button onclick="dadoVita()">Dado vita (${Math.max(0, (+p.lv || 1) - x.hdu)} rimasti)</button></div>`,
+  };
+}
+function vGioco() {
+  const p = curPg();
+  if (!p) return `<h2>Gioco</h2>${nessunPg()}`;
+  const G = partiGioco(p);
+  return `<div class="bar2"><h2 style="margin:0;margin-right:auto">${esc(p.n)}</h2><button onclick="scaffale()">Personaggi</button></div>
+  ${GMSG ? `<div class="dmsg i">${esc(GMSG)}</div>` : ''}
+  ${G.pf}${G.tiri}${G.cond}${G.resto}${G.riposo}`;
 }
 
 /* File: un personaggio, oppure tutto l'archivio */
