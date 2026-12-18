@@ -394,15 +394,15 @@ const PAGINA_WEB = 'https://wolve666.github.io/Pergamena-del-giocatore/';
 const PAGINA_APK = 'https://github.com/wolve666/Pergamena-del-giocatore/releases/latest';
 // link diretto al file APK della versione nuova (non la pagina delle release): un tocco e parte il download
 const apkDi = v => /^\d+\.\d+\.\d+$/.test(v) ? `https://github.com/wolve666/Pergamena-del-giocatore/releases/download/v${v}/Pergamena-${v}.apk` : PAGINA_APK;
-if (IN_APP) checkVersion = async function () {
-  let nv = '';
-  try { const res = await fetch(PAGINA_WEB + 'version.json', { cache: 'no-store' }); nv = String(((await res.json()) || {}).version || ''); } catch (e) {}
-  // riserva: l'ultima release su GitHub (se la pagina web non risponde)
-  if (!/^\d+\.\d+\.\d+$/.test(nv)) try { const res = await fetch('https://api.github.com/repos/wolve666/Pergamena-del-giocatore/releases/latest', { cache: 'no-store' }); nv = String(((await res.json()) || {}).tag_name || '').replace(/^v/, ''); } catch (e) {}
-  if (!/^\d+\.\d+\.\d+$/.test(nv)) { openDlg('Controllo non riuscito', '<p>Non riesco a sapere se c’è una versione nuova. Controlla la connessione e riprova.</p><div class="row"><button class="pri" onclick="closeDlg()">Chiudi</button></div>'); return; }
-  if (vNewer(APP_VERSION, nv)) openDlg('Nuova versione disponibile', `<p>È disponibile la versione <b>v${esc(nv)}</b> (tu hai la v${esc(APP_VERSION)}). Scarica il nuovo APK e installalo sopra questo: le schede restano.</p><div class="row"><button class="pri" onclick="PergamenaAndroid.apri(apkDi('${esc(nv)}'))">Scarica</button><button onclick="closeDlg()">Più tardi</button></div>`);
-  else openDlg('App aggiornata', `<p>Hai già l’ultima versione (v${esc(APP_VERSION)}).</p><div class="row"><button class="pri" onclick="closeDlg()">Chiudi</button></div>`);
-};
+// Aggiornamenti dentro l'app (stesso sistema del Grimorio): solo i file cambiati, senza reinstallare.
+// Nell'APK i file nuovi vanno nella memoria dell'app; serve un APK nuovo solo se version.json alza "guscio".
+if (window.Aggiorna) Aggiorna.avvia({
+  repo: 'wolve666/Pergamena-del-giocatore',
+  cartelle: ['index.html', 'manifest.json', 'version.json', 'css/', 'js/', 'img/', 'fonts/'],
+  cache: 'pergamena-app',
+  nativo: IN_APP && window.PergamenaAndroid.salvaFile ? window.PergamenaAndroid : null,
+  apk: apkDi
+});
 
 /* Installazione come app web (PWA); nell'APK non serve */
 let installPrompt = null;
@@ -410,7 +410,7 @@ addEventListener('resize', () => { if (tab === 'tavolo') disegnaTav(); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
 function installaApp() { if (installPrompt) { installPrompt.prompt(); installPrompt = null; return true; } return false; }
 function appInstallata() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !IN_APP) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !IN_APP) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
 setVerLabels();
 applyTheme(); r(); daIndirizzo();

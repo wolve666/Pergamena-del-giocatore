@@ -50,6 +50,12 @@ Per installarlo: apri il file `.apk` sul telefono e consenti l'installazione da 
 Una nuova versione si installa sopra la precedente e le schede restano. Per far uscire una
 nuova versione basta aumentare il numero in `version.json`.
 
+Dalla 0.2.0 gli aggiornamenti si scaricano **dentro l'app** (`js/aggiorna.js`, identico nel Grimorio):
+l'app confronta l'impronta git di ogni file con quella installata e scarica solo i file cambiati
+(nell'APK finiscono nella memoria dell'app e hanno la precedenza su quelli inclusi). Serve un APK nuovo
+solo quando cambia la parte Android: in quel caso si alza `GUSCIO` in `MainActivity.java` e `"guscio"`
+in `version.json`, e l'app propone di scaricare l'APK.
+
 L'APK è firmato con una chiave di prova inclusa nel repository (`android/firma/`), che va bene
 per distribuirlo agli amici. Per pubblicarlo sul Play Store serve una chiave privata, da tenere fuori dal repository.
 
