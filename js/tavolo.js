@@ -34,13 +34,20 @@ function entraStanza(codice) {
   if (STANZA) STANZA.esci();
   localStorage.setItem(CHIAVE_STANZA, codice);
   STANZA = Stanza.entra(codice, () => { const p = curPg(); return { id: idTelefono(), nome: p ? p.n : 'Giocatore', pg: p ? p.n : '' }; }, {
-    stato: s => { const e = $('stst'); if (e) e.textContent = STATI_ST[s] || s; if (s === 'dentro') { const p = curPg(); if (p && STANZA.invia('scheda', p)) ultimaScheda = JSON.stringify(p); } },
+    stato: s => { const e = $('stst'); if (e) e.textContent = STATI_ST[s] || s; if (s === 'dentro') mandaScheda(true); },
     messaggio: m => {
       if (m.tipo === 'tavolo' && m.dati && m.dati.formato === 'tavolo') {
-        const eraDemo = TAV && TAV.demo; TAV = m.dati; if (TSEL) TSEL = TAV.pedine.find(d => d.id === TSEL.id) || null; salvaTavolo();
-        if (tab === 'tavolo') { if (eraDemo) r(); else { const i = $('tavinfo'); if (i) i.innerHTML = infoTav(); disegnaTav(); } }
+        const eraDemo = TAV && TAV.demo, eraScontro = TAV && !!TAV.combattimento, eraTurno = TAV && TAV.turno;
+        TAV = m.dati; if (TSEL) TSEL = TAV.pedine.find(d => d.id === TSEL.id) || null; salvaTavolo();
+        if (!eraScontro && TAV.combattimento) avvisoBreve('Inizia lo scontro!');
+        if (tab === 'tavolo') {
+          // cambia il pannello sotto la mappa (inizio o fine scontro, cambio di turno): ridisegno tutto
+          if (eraDemo || eraScontro !== !!TAV.combattimento || eraTurno !== TAV.turno) ridisegnaSeLibero();
+          else { const i = $('tavinfo'); if (i) i.innerHTML = infoTav(); disegnaTav(); }
+        }
       }
       if (m.tipo === 'aggiunta' && m.dati && m.dati.testo) riceviAggiunta(m.dati);
+      if (m.tipo === 'scontro' && m.dati && m.dati.id) riceviScontro(m.dati);
     },
   });
   TINFO = ''; r();
@@ -67,13 +74,37 @@ function avvisoBreve(t) {
   let e = $('avviso-stanza'); if (!e) { e = document.createElement('div'); e.id = 'avviso-stanza'; document.body.appendChild(e); }
   e.textContent = t; e.className = 'on'; clearTimeout(e._t); e._t = setTimeout(() => { e.className = ''; }, 4000);
 }
-// la scheda torna al master quando il giocatore la cambia (controllo ogni 4 secondi, solo se è cambiata)
+// Scontro: danni, cure e condizioni che il master segna nel Grimorio arrivano qui e cambiano la scheda.
+// Ogni messaggio vale una volta sola (id). La scheda torna subito al master con "_visto" = l'ultimo
+// messaggio applicato, così il Grimorio sa che i PF che riceve sono già quelli nuovi.
+let VISTO = localStorage.getItem('pergamena.scontroVisto') || '';
+function riceviScontro(d) {
+  const p = curPg(); if (!p) return;
+  const fatti = JSON.parse(localStorage.getItem('pergamena.scontri') || '[]');
+  if (!fatti.includes(d.id)) {
+    let t = '';
+    const v = Math.abs(Math.floor(+d.pf || 0));
+    if (v) t = applicaPf(p, d.pf < 0 ? -1 : 1, v).replace(/^Subiti/, 'Il master: subiti').replace(/^Curati/, 'Il master: curati');
+    if (d.cond) {
+      const c = p.stato.cond, i = c.indexOf(d.cond);
+      if (d.on && i < 0) c.push(d.cond); else if (!d.on && i >= 0) c.splice(i, 1);
+      t = (t ? t + ' ' : '') + (d.on ? 'Ora sei ' : 'Non sei più ') + String(d.cond).toLowerCase() + '.';
+    }
+    fatti.push(d.id); localStorage.setItem('pergamena.scontri', JSON.stringify(fatti.slice(-300)));
+    save(); if (t) { GMSG = t; avvisoBreve(t); }
+    ridisegnaSeLibero();
+  }
+  VISTO = d.id; localStorage.setItem('pergamena.scontroVisto', VISTO);
+  mandaScheda(true);
+}
+// la scheda torna al master quando il giocatore la cambia (controllo ogni secondo e mezzo, solo se è cambiata)
 let ultimaScheda = '';
-setInterval(() => {
+function mandaScheda(sempre) {
   if (!STANZA || STANZA.stato !== 'dentro') return;
-  const p = curPg(); if (!p) return; const j = JSON.stringify(p);
-  if (j !== ultimaScheda && STANZA.invia('scheda', p)) ultimaScheda = j;
-}, 4000);
+  const p = curPg(); if (!p) return; const j = JSON.stringify(p) + VISTO;
+  if ((sempre || j !== ultimaScheda) && STANZA.invia('scheda', Object.assign({}, p, { _visto: VISTO }))) ultimaScheda = j;
+}
+setInterval(() => mandaScheda(false), 1500);
 function esciStanza() { if (STANZA) STANZA.esci(); STANZA = null; localStorage.removeItem(CHIAVE_STANZA); TAV = JSON.parse(JSON.stringify(TAVOLO_DEMO)); salvaTavolo(); TINFO = 'Sei uscito dalla stanza: torna il tavolo di prova.'; r(); }
 function boxStanza() {
   if (STANZA) return `<div class="stbox on"><span>Stanza <b>${esc(STANZA.codice)}</b> · <i id="stst">${esc(STATI_ST[STANZA.stato] || '')}</i></span><button onclick="esciStanza()">Esci</button></div>`;
@@ -93,7 +124,19 @@ function vTavolo() {
   <div class="tavscroll" id="tavscroll"><canvas id="tavola"></canvas></div>
   <div class="dmsg i" id="tavmsg">${esc(TINFO || aiuto)}</div>
   <div class="tavleg"><span><i class="lg pg"></i>Eroi</span><span><i class="lg mo"></i>Creature</span><span><i class="lg po"></i>Porta chiusa</span><span><i class="lg pa"></i>Porta aperta</span><span><i class="lg ac"></i>Acqua</span><span><i class="lg ro"></i>Ostacolo</span></div>
-  ${TAV.demo ? '<div class="row"><button onclick="resetTavolo()">Rimetti il tavolo di prova come all’inizio</button></div>' : ''}`;
+  ${TAV.demo ? '<div class="row"><button onclick="resetTavolo()">Rimetti il tavolo di prova come all’inizio</button></div>' : ''}
+  ${TAV.combattimento && p ? pannelloScontro(p) : ''}`;
+}
+
+// In combattimento, sotto la mappa: quello che il master vede nella scheda Scontro del Grimorio per questo
+// personaggio (PF, condizioni, attacchi, slot e risorse, incantesimi, abilità e azioni) più i tiri.
+function pannelloScontro(p) {
+  const G = partiGioco(p), mio = TAV.turno && TAV.turno === TAV.tua;
+  return `<section class="scontro">
+  <div class="bar2"><h2 style="margin:0;margin-right:auto">Scontro</h2><span class="sub">${esc(String(TAV.nome || '').replace(/^Grimorio · /, ''))}</span></div>
+  <div class="dmsg ${mio ? 'r' : 'i'} sctu">${mio ? '⚡ Tocca a te: muoviti sulla mappa e agisci.' : 'Aspetta il tuo turno. Danni e condizioni che il master ti segna arrivano qui da soli.'}</div>
+  ${GMSG ? `<div class="dmsg i">${esc(GMSG)}</div>` : ''}
+  ${G.pf}${G.cond}${G.resto}${G.tiri}</section>`;
 }
 
 // riga sopra la mappa: tavolo di prova o partita, e se si è in combattimento (dal Grimorio: turno = chi sta agendo)

@@ -47,3 +47,4 @@
 /* avviso breve dalla stanza (aggiunte del master) */
 #avviso-stanza{position:fixed;left:50%;bottom:90px;transform:translate(-50%,20px);max-width:88vw;padding:10px 16px;border-radius:10px;background:var(--card,#f6eedd);color:var(--ink,#2b1d10);border:1px solid var(--gold,#8a5f12);box-shadow:0 6px 18px #0005;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:50;font-size:15px}
 #avviso-stanza.on{opacity:1;transform:translate(-50%,0)}
+.scontro{margin-top:16px;padding-top:10px;border-top:2px solid var(--gold)}.scontro .sctu{font-weight:600}
