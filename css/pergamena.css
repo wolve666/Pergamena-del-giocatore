@@ -60,3 +60,4 @@ nav button:nth-child(even){padding:4px 3px 4px 8px}
 .ricordi{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px;font-size:14px;color:var(--mute)}
 .ricordi .mini{font-size:13px;padding:3px 9px}
 .ricordi .mini.on{background:var(--gold,#d9a944);color:#2a2320;border-color:transparent}
+.lg.px{background:#1f6e80;border:2px dashed #fbf3de;border-radius:50%;width:14px;height:14px}
