@@ -57,3 +57,6 @@
 nav{gap:2px;padding-left:4px;padding-right:4px;background:linear-gradient(180deg,#3a281b,#1f150e)}
 nav button{flex:1 1 0;min-width:0;max-width:none;padding:4px 8px 4px 3px;font-size:clamp(10px,2.9vw,13px);white-space:nowrap;overflow:hidden}
 nav button:nth-child(even){padding:4px 3px 4px 8px}
+.ricordi{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 6px;font-size:14px;color:var(--mute)}
+.ricordi .mini{font-size:13px;padding:3px 9px}
+.ricordi .mini.on{background:var(--gold,#d9a944);color:#2a2320;border-color:transparent}
