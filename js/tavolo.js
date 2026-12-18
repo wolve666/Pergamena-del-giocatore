@@ -34,16 +34,46 @@ function entraStanza(codice) {
   if (STANZA) STANZA.esci();
   localStorage.setItem(CHIAVE_STANZA, codice);
   STANZA = Stanza.entra(codice, () => { const p = curPg(); return { id: idTelefono(), nome: p ? p.n : 'Giocatore', pg: p ? p.n : '' }; }, {
-    stato: s => { const e = $('stst'); if (e) e.textContent = STATI_ST[s] || s; if (s === 'dentro') { const p = curPg(); if (p) STANZA.invia('scheda', p); } },
+    stato: s => { const e = $('stst'); if (e) e.textContent = STATI_ST[s] || s; if (s === 'dentro') { const p = curPg(); if (p && STANZA.invia('scheda', p)) ultimaScheda = JSON.stringify(p); } },
     messaggio: m => {
       if (m.tipo === 'tavolo' && m.dati && m.dati.formato === 'tavolo') {
         const eraDemo = TAV && TAV.demo; TAV = m.dati; if (TSEL) TSEL = TAV.pedine.find(d => d.id === TSEL.id) || null; salvaTavolo();
         if (tab === 'tavolo') { if (eraDemo) r(); else { const i = $('tavinfo'); if (i) i.innerHTML = infoTav(); disegnaTav(); } }
       }
+      if (m.tipo === 'aggiunta' && m.dati && m.dati.testo) riceviAggiunta(m.dati);
     },
   });
   TINFO = ''; r();
 }
+// Il master può solo AGGIUNGERE: un oggetto (in fondo a Equipaggiamento e note) o una nota (negli Appunti).
+// Il giocatore può cancellare tutto. Ogni aggiunta arriva una volta sola (id).
+function riceviAggiunta(d) {
+  const p = curPg(); if (!p) return;
+  const fatte = JSON.parse(localStorage.getItem('pergamena.aggiunte') || '[]'); if (d.id && fatte.includes(d.id)) return;
+  const testo = String(d.testo).slice(0, 500);
+  if (d.tipo === 'oggetto') p.inv = (p.inv ? p.inv.replace(/\s+$/, '') + '\n' : '') + '• ' + testo + ' (dal master)';
+  else { if (!Array.isArray(S.notes)) S.notes = []; S.notes.unshift({ id: uid(), t: 'Nota del master', b: testo }); }
+  if (d.id) { fatte.push(d.id); localStorage.setItem('pergamena.aggiunte', JSON.stringify(fatte.slice(-200))); }
+  save(); avvisoBreve(d.tipo === 'oggetto' ? 'Il master ti ha dato: ' + testo : 'Nuova nota del master negli Appunti');
+  ridisegnaSeLibero();
+}
+// ridisegna solo se il giocatore non sta scrivendo, e senza far saltare la pagina in cima
+function ridisegnaSeLibero() {
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { a.addEventListener('blur', () => setTimeout(ridisegnaSeLibero, 300), { once: true }); return; }
+  const y = scrollY; r(); scrollTo(0, y);
+}
+function avvisoBreve(t) {
+  let e = $('avviso-stanza'); if (!e) { e = document.createElement('div'); e.id = 'avviso-stanza'; document.body.appendChild(e); }
+  e.textContent = t; e.className = 'on'; clearTimeout(e._t); e._t = setTimeout(() => { e.className = ''; }, 4000);
+}
+// la scheda torna al master quando il giocatore la cambia (controllo ogni 4 secondi, solo se è cambiata)
+let ultimaScheda = '';
+setInterval(() => {
+  if (!STANZA || STANZA.stato !== 'dentro') return;
+  const p = curPg(); if (!p) return; const j = JSON.stringify(p);
+  if (j !== ultimaScheda && STANZA.invia('scheda', p)) ultimaScheda = j;
+}, 4000);
 function esciStanza() { if (STANZA) STANZA.esci(); STANZA = null; localStorage.removeItem(CHIAVE_STANZA); TAV = JSON.parse(JSON.stringify(TAVOLO_DEMO)); salvaTavolo(); TINFO = 'Sei uscito dalla stanza: torna il tavolo di prova.'; r(); }
 function boxStanza() {
   if (STANZA) return `<div class="stbox on"><span>Stanza <b>${esc(STANZA.codice)}</b> · <i id="stst">${esc(STATI_ST[STANZA.stato] || '')}</i></span><button onclick="esciStanza()">Esci</button></div>`;

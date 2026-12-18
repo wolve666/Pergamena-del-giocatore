@@ -44,3 +44,6 @@
 .stbox label{display:flex;flex-direction:column;gap:4px;color:var(--mute);font-size:13px;flex:1}
 .stbox input{font:700 22px Almendra,Georgia,serif;letter-spacing:4px;text-transform:uppercase;width:100%;max-width:160px}
 .stbox.on{align-items:center;justify-content:space-between}.stbox.on b{color:var(--gold);letter-spacing:2px}.stbox.on i{font-style:normal;color:var(--mute)}
+/* avviso breve dalla stanza (aggiunte del master) */
+#avviso-stanza{position:fixed;left:50%;bottom:90px;transform:translate(-50%,20px);max-width:88vw;padding:10px 16px;border-radius:10px;background:var(--card,#f6eedd);color:var(--ink,#2b1d10);border:1px solid var(--gold,#8a5f12);box-shadow:0 6px 18px #0005;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:50;font-size:15px}
+#avviso-stanza.on{opacity:1;transform:translate(-50%,0)}
