@@ -1,1 +1,1 @@
-{ "version": "0.2.11", "guscio": 2, "novita": "Stanza: collegamento più robusto e, se la rete lo blocca, un messaggio che dice perché e cosa provare." }
+{ "version": "0.2.12", "guscio": 2, "novita": "Stanza: strada di riserva tramite server quando il Wi-Fi blocca il collegamento diretto (si attiva quando il server è pronto)." }
