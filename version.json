@@ -1,1 +1,1 @@
-{ "version": "0.2.10", "guscio": 2, "novita": "Legno liscio: tolte le venature a righette da pannelli, tasti e barra." }
+{ "version": "0.2.11", "guscio": 2, "novita": "Stanza: collegamento più robusto e, se la rete lo blocca, un messaggio che dice perché e cosa provare." }

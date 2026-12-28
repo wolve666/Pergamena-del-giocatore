@@ -32,7 +32,7 @@ function miaPedina() {
 // ---------- Stanza di gioco (js/stanza.js): il tavolo vero arriva dall'Atelier del master ----------
 const CHIAVE_STANZA = 'pergamena.stanza';
 let STANZA = null;
-const STATI_ST = { collegamento: 'Collegamento…', dentro: 'Collegato', rete: 'Linea persa: riprovo…', assente: 'Il master non ha aperto questa stanza: riprovo…', fuori: 'Fuori dalla stanza' };
+const STATI_ST = { collegamento: 'Collegamento…', dentro: 'Collegato', rete: 'Linea persa: riprovo…', assente: 'Il master non ha aperto questa stanza: riprovo…', diretto: 'Il master c’è, ma la rete non lascia passare il collegamento: riprovo…', fuori: 'Fuori dalla stanza' };
 function idTelefono() { let i = localStorage.getItem('pergamena.idTelefono'); if (!i) { i = Math.random().toString(36).slice(2, 10); localStorage.setItem('pergamena.idTelefono', i); } return i; }
 function entraStanza(codice) {
   codice = Stanza.pulisci(codice);
@@ -40,7 +40,7 @@ function entraStanza(codice) {
   if (STANZA) STANZA.esci();
   localStorage.setItem(CHIAVE_STANZA, codice);
   STANZA = Stanza.entra(codice, () => { const p = curPg(); return { id: idTelefono(), nome: p ? p.n : 'Giocatore', pg: p ? p.n : '', versione: PERGAMENA_VERSIONE }; }, {
-    stato: s => { const e = $('stst'); if (e) e.textContent = STATI_ST[s] || s; if (s === 'dentro') mandaScheda(true); },
+    stato: (s, st) => { const prima = STANZA && STANZA._vistoDiretto; const e = $('stst'); if (e) e.textContent = STATI_ST[s] || s; if (s === 'dentro') mandaScheda(true); if (STANZA) STANZA._vistoDiretto = s === 'diretto'; if (!!prima !== (s === 'diretto')) r(); },
     messaggio: m => {
       if (m.tipo === 'tavolo' && m.dati && m.dati.formato === 'tavolo') {
         const eraMappa = TAV && TAV.mappa, eraDemo = TAV && TAV.demo, eraScontro = TAV && !!TAV.combattimento, eraTurno = TAV && TAV.turno, eraMio = TAV && JSON.stringify(TAV.mio || null);
@@ -121,7 +121,8 @@ function mandaScheda(sempre) {
 setInterval(() => mandaScheda(false), 1500);
 function esciStanza() { if (STANZA) STANZA.esci(); STANZA = null; localStorage.removeItem(CHIAVE_STANZA); RICORDI = []; TRIC = null; localStorage.removeItem('pergamena.ricordi'); TAV = JSON.parse(JSON.stringify(TAVOLO_DEMO)); salvaTavolo(); TINFO = 'Sei uscito dalla stanza: torna il tavolo di prova.'; r(); }
 function boxStanza() {
-  if (STANZA) return `<div class="stbox on"><span>Stanza <b>${esc(STANZA.codice)}</b> · <i id="stst">${esc(STATI_ST[STANZA.stato] || '')}</i></span><button onclick="esciStanza()">Esci</button></div>`;
+  if (STANZA) return `<div class="stbox on"><span>Stanza <b>${esc(STANZA.codice)}</b> · <i id="stst">${esc(STATI_ST[STANZA.stato] || '')}</i></span><button onclick="esciStanza()">Esci</button></div>`
+    + (STANZA.stato === 'diretto' ? `<div class="sub">Il telefono trova la stanza ma non riesce a parlare col master: succede con alcune reti Wi-Fi che isolano i dispositivi. Prova con i dati mobili su tutti e due i telefoni, o con l'hotspot di uno dei due. <small>(${esc(STANZA.diagnosi || '')})</small></div>` : '');
   return `<div class="stbox"><label>Codice della stanza<input id="stcod" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="LUPO" value="${esc(localStorage.getItem(CHIAVE_STANZA) || '')}"></label><button class="pri" onclick="entraStanza($('stcod').value)">Entra</button></div>`;
 }
 // Rientro automatico all'apertura dell'app, se si era in una stanza.
