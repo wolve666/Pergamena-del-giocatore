@@ -37,6 +37,7 @@ function idTelefono() { let i = localStorage.getItem('pergamena.idTelefono'); if
 function entraStanza(codice) {
   codice = Stanza.pulisci(codice);
   if (codice.length !== 4) { TINFO = 'Il codice della stanza ha 4 lettere: lo vedi sullo schermo del master.'; r(); return; }
+  if (window.Stanza && Stanza.log) Stanza.log(`Pergamena ${typeof PERGAMENA_VERSIONE !== 'undefined' ? PERGAMENA_VERSIONE : '?'}`);
   if (STANZA) STANZA.esci();
   localStorage.setItem(CHIAVE_STANZA, codice);
   STANZA = Stanza.entra(codice, () => { const p = curPg(); return { id: idTelefono(), nome: p ? p.n : 'Giocatore', pg: p ? p.n : '', versione: PERGAMENA_VERSIONE }; }, {
@@ -121,7 +122,7 @@ function mandaScheda(sempre) {
 setInterval(() => mandaScheda(false), 1500);
 function esciStanza() { if (STANZA) STANZA.esci(); STANZA = null; localStorage.removeItem(CHIAVE_STANZA); RICORDI = []; TRIC = null; localStorage.removeItem('pergamena.ricordi'); TAV = JSON.parse(JSON.stringify(TAVOLO_DEMO)); salvaTavolo(); TINFO = 'Sei uscito dalla stanza: torna il tavolo di prova.'; r(); }
 function boxStanza() {
-  if (STANZA) return `<div class="stbox on"><span>Stanza <b>${esc(STANZA.codice)}</b> · <i id="stst">${esc(STATI_ST[STANZA.stato] || '')}</i></span><button onclick="esciStanza()">Esci</button></div>`
+  if (STANZA) return `<div class="stbox on"><span>Stanza <b>${esc(STANZA.codice)}</b> · <i id="stst">${esc(STATI_ST[STANZA.stato] || '')}</i></span><button onclick="esciStanza()">Esci</button><button onclick="apriRegistro()">Registro</button></div>`
     + (STANZA.stato === 'diretto' ? `<div class="sub">Il telefono trova la stanza ma non riesce a parlare col master: succede con alcune reti Wi-Fi che isolano i dispositivi. Prova con i dati mobili su tutti e due i telefoni, o con l'hotspot di uno dei due. <small>(${esc(STANZA.diagnosi || '')})</small></div>` : '');
   return `<div class="stbox"><label>Codice della stanza<input id="stcod" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="LUPO" value="${esc(localStorage.getItem(CHIAVE_STANZA) || '')}"></label><button class="pri" onclick="entraStanza($('stcod').value)">Entra</button></div>`;
 }
@@ -347,4 +348,18 @@ function toccaTav(e, tela) {
   if (T.caselle[cy * T.w + cx] === '8') { msg('Da esplorare: la mappa continua.'); return; }
   if (T.vede && T.vede[cy * T.w + cx] === '0') { msg('Ci siete già stati, ma ora non la vedete: le creature lì non si vedono.'); return; }
   msg(['Terreno libero.', 'Acqua: terreno difficile.', 'Terreno difficile.', 'Roccia: non si passa.', 'Pavimento.'][+T.caselle[cy * T.w + cx] || 0]);
+}
+
+// Registro del collegamento (js/stanza.js): da copiare o condividere quando la stanza non si collega
+function apriRegistro() {
+  const t = Stanza.registro ? Stanza.registro() : '';
+  openDlg('Registro del collegamento', `<p class="sub">Solo eventi tecnici, niente schede. Mandalo a chi ti aiuta a capire dove si ferma il collegamento.</p>
+  <textarea readonly style="width:100%;min-height:260px;font-size:12px">${esc(t)}</textarea>
+  <div id="dmsg"></div><div class="row"><button class="pri" onclick="condividiRegistro()">Condividi</button><button onclick="copia(Stanza.registro(), 'Registro copiato.')">Copia</button><button onclick="Stanza.svuotaRegistro(); closeDlg()">Svuota</button><button onclick="closeDlg()">Chiudi</button></div>`);
+}
+async function condividiRegistro() {
+  const t = Stanza.registro();
+  if (IN_APP && window.PergamenaAndroid.condividi) { window.PergamenaAndroid.condividi('Registro stanza Pergamena', t); return; }
+  if (navigator.share) { try { await navigator.share({ title: 'Registro stanza Pergamena', text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  copia(t, 'Registro copiato.');
 }
