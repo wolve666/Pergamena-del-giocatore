@@ -1,1 +1,1 @@
-{ "version": "0.2.13", "guscio": 2, "novita": "Stanza: se il Wi-Fi blocca il collegamento diretto, si entra da soli passando dal server." }
+{ "version": "0.2.14", "guscio": 2, "novita": "Stanza: si entra subito anche dal server di riserva; tasto Registro per copiare o condividere cosa succede nel collegamento." }
